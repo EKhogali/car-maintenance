@@ -394,11 +394,11 @@ class MaintenanceRecordResource extends Resource
                             ->orWhereHas(
                                 'car',
                                 fn($cq) =>
-                                $cq->where('brand', 'like', $like)
+                                $cq->where('make', 'like', $like)
                                     ->orWhere('license_plate', 'like', $like)
                             )
                             ->orWhereHas(
-                                'customer',
+                                'car.customer',
                                 fn($cq) =>
                                 $cq->where('name', 'like', $like)
                             );

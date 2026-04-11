@@ -4,7 +4,7 @@
     $remained          = $servicesTotal - $discount;
 
     $mechanicPct       = $record->mechanic_pct ?? 0;
-    $mechanicAmount    = $mechanicPct * $remained / 100 ?? 0;
+    $mechanicAmount    = ($mechanicPct * $remained) / 100 ?? 0;
 
 
 @endphp
