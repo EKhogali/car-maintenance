@@ -160,7 +160,9 @@ class MaintenanceRecordResource extends Resource
                 ->label('نسبة الفني (%)')
                 ->numeric()
                 ->suffix('%')
-                ->disabled()          // show-only
+                ->helperText('تُنسخ من بيانات الفني عند اختياره، ويمكن تعديلها لهذا الأمر فقط دون أن تتأثر الأوامر الأخرى')
+                // قابلة للتعديل داخل الأمر لنفس المستخدمين المسموح لهم بزر "نسبة الفني" في الجدول
+                ->disabled(fn() => !in_array(auth()->id(), [1, 2, 3]))
                 ->dehydrated(true),   // still gets saved with the record
 
             // (optional) tiny helper field – stays in Livewire only, never saved:
@@ -571,7 +573,7 @@ class MaintenanceRecordResource extends Resource
     public static function getRelations(): array
     {
         return [
-            // UsedPartsRelationManager::class,
+            RelationManagers\UsedPartsRelationManager::class,
         ];
     }
 

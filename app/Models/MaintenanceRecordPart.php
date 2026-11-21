@@ -14,8 +14,21 @@ class MaintenanceRecordPart extends Model
         'part_id',
         'part_name',
         'quantity',
-        'unit_price',
+        'cost_price',   // سعر التكلفة (فاتورة الشراء) - داخلي فقط، لا يظهر في المطبوعات
+        'markup',       // قيمة الزيادة على الوحدة (أتعاب الشراء)
+        'unit_price',   // السعر للزبون = التكلفة + الزيادة
     ];
+
+    protected static function booted(): void
+    {
+        // السعر للزبون يُحسب دائما من التكلفة والزيادة متى وُجدت التكلفة
+        static::saving(function (self $usage) {
+            if ($usage->cost_price !== null && $usage->cost_price !== '') {
+                $usage->markup = $usage->markup ?: 0;
+                $usage->unit_price = round((float) $usage->cost_price + (float) $usage->markup, 2);
+            }
+        });
+    }
 
     public function maintenanceRecord()
     {

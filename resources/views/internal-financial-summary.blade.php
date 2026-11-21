@@ -13,6 +13,9 @@
     // Dynamically calculate totals
     $servicesTotal = $record->services->sum('price');  // using related service records
     $partsTotal = $record->partUsages->sum(fn ($u) => $u->quantity * $u->unit_price); // from related part usages
+    // تقرير داخلي: تكلفة القطع والزيادة عليها (لا تظهر في فاتورة الزبون)
+    $partsCost = $record->partUsages->sum(fn ($u) => $u->quantity * ($u->cost_price ?? $u->unit_price));
+    $partsMarkup = $partsTotal - $partsCost;
 
     // Read stored values from DB if available
     $discount = $record->discount ?? 0;
@@ -99,6 +102,16 @@
             <td style="padding: 6px;">اجمالي قطع الغيار: </td>
             <td style="padding: 6px;">/</td>
             <td style="padding: 6px;">{{ number_format($partsTotal, 2) }}</td>
+        </tr>
+        <tr>
+            <td style="padding: 6px;">منها تكلفة شراء القطع (داخلي):</td>
+            <td style="padding: 6px;">/</td>
+            <td style="padding: 6px;">{{ number_format($partsCost, 2) }}</td>
+        </tr>
+        <tr>
+            <td style="padding: 6px;">منها الزيادة على القطع:</td>
+            <td style="padding: 6px;">/</td>
+            <td style="padding: 6px;">{{ number_format($partsMarkup, 2) }}</td>
         </tr>
         {{-- حصة المسؤول الفني (المشرف) مخفية من المطبوعات فقط، وما زالت محسوبة ومحفوظة داخليا في supervisor_amount --}}
         <tr style="font-weight: bold; background: #f5f5f5;">

@@ -29,31 +29,79 @@ class MaintenanceRecordPartResource extends Resource
                 ->preload()
                 ->required(),
 
-                
+            ...static::partUsageFields(),
 
+        ])->columns(1);
+    }
+
+    /**
+     * حقول سطر قطعة الغيار، مشتركة بين هذه الصفحة وتبويب القطع داخل أمر الصيانة.
+     * السعر للزبون = سعر التكلفة + قيمة الزيادة، وإن لم توجد زيادة فهو يساوي التكلفة.
+     */
+    public static function partUsageFields(): array
+    {
+        $recalc = function (callable $get, callable $set) {
+            $cost = (float) ($get('cost_price') ?: 0);
+            $markup = (float) ($get('markup') ?: 0);
+            $set('unit_price', round($cost + $markup, 2));
+        };
+
+        return [
             Forms\Components\Select::make('part_id')
                 ->label('القطعة')
                 ->relationship('part', 'name')
                 ->searchable()
                 ->preload()
+                ->live()
+                ->afterStateUpdated(function ($state, callable $get, callable $set) use ($recalc) {
+                    if (blank($get('cost_price')) && filled($state)) {
+                        $set('cost_price', Part::find($state)?->price);
+                        $recalc($get, $set);
+                    }
+                })
+                // إضافة قطعة جديدة على الطاير دون مغادرة الشاشة
                 ->createOptionForm([
                     Forms\Components\TextInput::make('name')->label('اسم القطعة')->required(),
                     Forms\Components\TextInput::make('code')->label('رمز القطعة'),
-                    Forms\Components\TextInput::make('price')->label('السعر')->numeric()->required(),
+                    Forms\Components\TextInput::make('price')->label('سعر التكلفة')->numeric()->required(),
                 ])
+                ->createOptionModalHeading('إضافة قطعة غيار جديدة')
                 ->required(),
 
             Forms\Components\TextInput::make('quantity')
                 ->label('الكمية')
                 ->numeric()
+                ->default(1)
+                ->minValue(1)
                 ->required(),
+
+            Forms\Components\TextInput::make('cost_price')
+                ->label('سعر التكلفة (فاتورة الشراء) - داخلي')
+                ->helperText('لا يظهر للزبون ولا في المطبوعات')
+                ->numeric()
+                ->minValue(0)
+                ->prefix('د.ل')
+                ->required()
+                ->live(onBlur: true)
+                ->afterStateUpdated(fn(callable $get, callable $set) => $recalc($get, $set)),
+
+            Forms\Components\TextInput::make('markup')
+                ->label('قيمة الزيادة للوحدة (أتعاب الشراء)')
+                ->numeric()
+                ->minValue(0)
+                ->default(0)
+                ->prefix('د.ل')
+                ->live(onBlur: true)
+                ->afterStateUpdated(fn(callable $get, callable $set) => $recalc($get, $set)),
 
             Forms\Components\TextInput::make('unit_price')
-                ->label('سعر الوحدة')
+                ->label('السعر للزبون (للوحدة)')
+                ->helperText('يُحسب تلقائيا = التكلفة + الزيادة')
                 ->numeric()
-                ->required(),
-
-        ])->columns(1);
+                ->prefix('د.ل')
+                ->disabled()
+                ->dehydrated(),
+        ];
     }
 
     public static function table(Table $table): Table
@@ -73,8 +121,18 @@ class MaintenanceRecordPartResource extends Resource
                 Tables\Columns\TextColumn::make('quantity')
                     ->label('الكمية'),
 
+                Tables\Columns\TextColumn::make('cost_price')
+                    ->label('سعر التكلفة')
+                    ->formatStateUsing(fn ($state) => number_format($state, 2) . ' د.ل')
+                    ->toggleable(),
+
+                Tables\Columns\TextColumn::make('markup')
+                    ->label('الزيادة')
+                    ->formatStateUsing(fn ($state) => number_format($state, 2) . ' د.ل')
+                    ->toggleable(),
+
                 Tables\Columns\TextColumn::make('unit_price')
-                    ->label('سعر الوحدة')
+                    ->label('السعر للزبون')
                     ->formatStateUsing(fn ($state) => number_format($state, 2) . ' د.ل'),
             ])
             ->filters([])
