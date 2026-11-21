@@ -82,6 +82,7 @@ class FinancialReport extends Page
 
         return Treasury::query()
             ->select(['id', 'transaction_date', 'account_id', 'type', 'amount'])
+            ->effective() // الإيصالات الملغاة لا تدخل التقارير
             ->when($from, fn($q) => $q->whereDate('transaction_date', '>=', $from))
             ->when($to, fn($q) => $q->whereDate('transaction_date', '<=', $to))
             ->when($this->account, fn($q) => $q->where('account_id', $this->account))

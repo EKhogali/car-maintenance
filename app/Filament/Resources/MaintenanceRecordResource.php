@@ -530,6 +530,16 @@ class MaintenanceRecordResource extends Resource
                     ->visible(fn() => in_array(auth()->id(), [1, 2, 3])),
 
 
+                // إضافة إيصال قبض مرتبط بهذا الأمر مباشرة
+                Tables\Actions\Action::make('add_payment')
+                    ->label('إضافة دفعة')
+                    ->icon('heroicon-o-banknotes')
+                    ->color('success')
+                    ->visible(fn() => auth()->user()?->can('create_treasury'))
+                    ->url(fn($record) => \App\Filament\Resources\IncomeReceiptResource::getUrl('create', [
+                        'maintenance_record_id' => $record->id,
+                    ])),
+
                 Html2MediaAction::make('print_receive_form')
                     ->label('نموذج استلام سيارة')
                     // ->modal(false)

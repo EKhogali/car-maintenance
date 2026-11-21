@@ -3,81 +3,223 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\TreasuryResource\Pages;
-use App\Filament\Resources\TreasuryResource\RelationManagers;
+use App\Models\MaintenanceRecord;
 use App\Models\Treasury;
+use BezhanSalleh\FilamentShield\Contracts\HasShieldPermissions;
 use Filament\Forms;
 use Filament\Forms\Form;
-use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Textarea;
-use Filament\Forms\Components\Select;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
-use Filament\Tables\Columns\TextColumn;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Facades\Gate;
+use App\Filament\Actions\TrackedHtml2MediaAction;
 
-class TreasuryResource extends Resource
+class TreasuryResource extends Resource implements HasShieldPermissions
 {
     protected static ?string $model = Treasury::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';
 
+    /** null = كل الحركات، 'income' = إيصالات القبض، 'expense' = إيصالات الصرف */
+    public static function receiptType(): ?string
+    {
+        return null;
+    }
+
+    public static function getPermissionPrefixes(): array
+    {
+        return [
+            'view', 'view_any', 'create', 'update', 'restore', 'restore_any', 'replicate',
+            'reorder', 'delete', 'delete_any', 'force_delete', 'force_delete_any',
+            'confirm', 'cancel',
+        ];
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
+            ->when(static::receiptType(), fn(Builder $q, $type) => $q->where('type', $type));
+    }
+
+    /**
+     * توزيع المبلغ على طرق الدفع بالترتيب: نقدي ← حوالة ← بطاقة ← صك.
+     * عند تغيير خانة، يذهب الباقي تلقائيا إلى الخانة التي تليها وتُصفَّر ما بعدها.
+     */
+    protected static function redistribute(?string $changed, callable $get, callable $set): void
+    {
+        $fields = array_keys(Treasury::PAYMENT_SPLIT);
+        $amount = (float) ($get('amount') ?: 0);
+
+        if ($changed === null) {
+            $set('cash_amount', $amount);
+            foreach (array_slice($fields, 1) as $f) {
+                $set($f, 0);
+            }
+            return;
+        }
+
+        $i = array_search($changed, $fields, true);
+        if ($i === false || $i === count($fields) - 1) {
+            return;
+        }
+
+        $used = 0;
+        foreach (array_slice($fields, 0, $i + 1) as $f) {
+            $used += (float) ($get($f) ?: 0);
+        }
+
+        $set($fields[$i + 1], round(max(0, $amount - $used), 2));
+        foreach (array_slice($fields, $i + 2) as $f) {
+            $set($f, 0);
+        }
+    }
+
+    public static function maintenanceRecordLabel(?MaintenanceRecord $r): ?string
+    {
+        if (!$r) {
+            return null;
+        }
+
+        return sprintf(
+            '#%s — %s — %s — %s',
+            $r->id,
+            $r->car?->license_plate ?? '-',
+            $r->car?->make ?? '-',
+            $r->car?->customer?->name ?? '-',
+        );
+    }
+
     public static function form(Form $form): Form
     {
+        $splitInputs = [];
+        foreach (Treasury::PAYMENT_SPLIT as $field => $label) {
+            $splitInputs[] = Forms\Components\TextInput::make($field)
+                ->label($label)
+                ->numeric()
+                ->minValue(0)
+                ->default(0)
+                ->prefix('د.ل')
+                ->live(onBlur: true)
+                ->afterStateUpdated(fn(callable $get, callable $set) => static::redistribute($field, $get, $set));
+        }
+
         return $form->schema([
-            Forms\Components\Placeholder::make('auto_receipt_no')
-                ->label('رقم الإيصال الآلي')
-                ->content(fn($record) => $record?->id ?? 'يُنشأ تلقائيا عند الحفظ'),
+            Forms\Components\Section::make('بيانات الإيصال')
+                ->columns(2)
+                ->schema([
+                    Forms\Components\Placeholder::make('auto_receipt_no')
+                        ->label('رقم الإيصال الآلي')
+                        ->content(fn($record) => $record?->id ?? 'يُنشأ تلقائيا عند الحفظ'),
 
-            Forms\Components\TextInput::make('manual_receipt_no')
-                ->label('رقم الإيصال اليدوي')
-                ->maxLength(50)
-                ->unique(table: 'treasuries', column: 'manual_receipt_no', ignoreRecord: true)
-                ->validationMessages(['unique' => 'رقم الإيصال اليدوي مستخدم من قبل في إيصال آخر.'])
-                ->dehydrateStateUsing(fn($state) => filled($state) ? trim($state) : null),
+                    Forms\Components\Placeholder::make('status_label')
+                        ->label('الحالة')
+                        ->content(fn($record) => Treasury::statusLabels()[$record?->status ?? Treasury::STATUS_DRAFT]),
 
-            // التاريخ يُكتب كتابة (يوم/شهر/سنة) بدل اختياره من التقويم، ويُحفظ في القاعدة بصيغة Y-m-d كما كان
-            Forms\Components\TextInput::make('transaction_date')
-                ->label('تاريخ المعاملة')
-                ->placeholder('يوم/شهر/سنة  مثال: 21/11/2026')
-                ->mask('99/99/9999')
-                ->required()
-                ->rule('date_format:d/m/Y')
-                ->validationMessages(['date_format' => 'اكتب التاريخ بالصيغة يوم/شهر/سنة، مثل 21/11/2026'])
-                ->formatStateUsing(function ($state) {
-                    if (blank($state)) {
-                        return null;
-                    }
-                    try {
-                        return \Carbon\Carbon::parse($state)->format('d/m/Y');
-                    } catch (\Throwable $e) {
-                        return $state;
-                    }
-                })
-                ->dehydrateStateUsing(fn($state) => filled($state)
-                    ? \Carbon\Carbon::createFromFormat('d/m/Y', $state)->format('Y-m-d')
-                    : null),
-            Forms\Components\Select::make('account_id')
-                ->label(__('treasury.account'))
-                ->relationship('account', 'name') // assumes Treasury belongsTo Account
-                ->searchable()
-                ->preload()
-                ->required(),
+                    Forms\Components\TextInput::make('manual_receipt_no')
+                        ->label('رقم الإيصال اليدوي')
+                        ->maxLength(50)
+                        ->unique(table: 'treasuries', column: 'manual_receipt_no', ignoreRecord: true)
+                        ->validationMessages(['unique' => 'رقم الإيصال اليدوي مستخدم من قبل في إيصال آخر.'])
+                        ->dehydrateStateUsing(fn($state) => filled($state) ? trim($state) : null),
 
-            Forms\Components\TextInput::make('amount')->label(__('treasury.amount'))->numeric(),
-            Forms\Components\Select::make('type')
-                ->label(__('treasury.type'))
-                ->options([
-                    'income' => __('treasury.income'),
-                    'expense' => __('treasury.expense'),
+                    // التاريخ يُكتب كتابة (يوم/شهر/سنة) بدل اختياره من التقويم، ويُحفظ في القاعدة بصيغة Y-m-d كما كان
+                    Forms\Components\TextInput::make('transaction_date')
+                        ->label('تاريخ المعاملة')
+                        ->placeholder('يوم/شهر/سنة  مثال: 21/11/2026')
+                        ->mask('99/99/9999')
+                        ->required()
+                        ->rule('date_format:d/m/Y')
+                        ->validationMessages(['date_format' => 'اكتب التاريخ بالصيغة يوم/شهر/سنة، مثل 21/11/2026'])
+                        ->formatStateUsing(function ($state) {
+                            if (blank($state)) {
+                                return null;
+                            }
+                            try {
+                                return \Carbon\Carbon::parse($state)->format('d/m/Y');
+                            } catch (\Throwable $e) {
+                                return $state;
+                            }
+                        })
+                        ->dehydrateStateUsing(fn($state) => filled($state)
+                            ? \Carbon\Carbon::createFromFormat('d/m/Y', $state)->format('Y-m-d')
+                            : null),
+
+                    static::receiptType()
+                        ? Forms\Components\Hidden::make('type')->default(static::receiptType())
+                        : Forms\Components\Select::make('type')
+                            ->label(__('treasury.type'))
+                            ->options([
+                                'income' => __('treasury.income'),
+                                'expense' => __('treasury.expense'),
+                            ])
+                            ->required(),
+
+                    Forms\Components\Select::make('account_id')
+                        ->label(__('treasury.account'))
+                        ->relationship('account', 'name')
+                        ->searchable()
+                        ->preload()
+                        ->required(),
+
+                    // ربط الإيصال بأمر صيانة: بحث برقم الأمر أو اللوحة أو الماركة أو اسم الزبون أو هاتفه
+                    Forms\Components\Select::make('maintenance_record_id')
+                        ->label('أمر الصيانة')
+                        ->placeholder('ابحث برقم الأمر أو اللوحة أو اسم الزبون أو هاتفه')
+                        ->searchable()
+                        ->default(fn() => request()->query('maintenance_record_id'))
+                        ->getSearchResultsUsing(function (string $search) {
+                            $like = "%{$search}%";
+                            return MaintenanceRecord::query()
+                                ->with('car.customer')
+                                ->where(function (Builder $q) use ($search, $like) {
+                                    if (ctype_digit(ltrim($search, '#'))) {
+                                        $q->orWhere('id', (int) ltrim($search, '#'));
+                                    }
+                                    $q->orWhereHas('car', fn($c) => $c->where('license_plate', 'like', $like)
+                                        ->orWhere('make', 'like', $like)
+                                        ->orWhere('vin', 'like', $like))
+                                        ->orWhereHas('car.customer', fn($c) => $c->where('name', 'like', $like)
+                                            ->orWhere('phone', 'like', $like));
+                                })
+                                ->latest('id')
+                                ->limit(30)
+                                ->get()
+                                ->mapWithKeys(fn($r) => [$r->id => static::maintenanceRecordLabel($r)]);
+                        })
+                        ->getOptionLabelUsing(fn($value) => static::maintenanceRecordLabel(
+                            MaintenanceRecord::with('car.customer')->find($value)
+                        ))
+                        ->columnSpanFull(),
+
+                    Forms\Components\TextInput::make('reference')->label(__('treasury.reference')),
+                    Forms\Components\Textarea::make('note')->label(__('treasury.note'))->columnSpanFull(),
                 ]),
-            Forms\Components\TextInput::make('reference')->label(__('treasury.reference')),
-            Forms\Components\Textarea::make('note')->label(__('treasury.note')),
-            // Forms\Components\TagsInput::make('tags')
-            //     ->label(__('treasury.tags'))
-            //     ->suggestions(\App\Models\Tag::pluck('name')->toArray()),
 
+            Forms\Components\Section::make('المبلغ وطريقة الدفع')
+                ->description('يذهب المبلغ كله للنقدي تلقائيا. إن عدلت خانة يذهب الباقي للخانة التي تليها.')
+                ->columns(4)
+                ->schema([
+                    Forms\Components\TextInput::make('amount')
+                        ->label(__('treasury.amount') . ' الإجمالية')
+                        ->numeric()
+                        ->minValue(0.01)
+                        ->required()
+                        ->prefix('د.ل')
+                        ->live(onBlur: true)
+                        ->afterStateUpdated(fn(callable $get, callable $set) => static::redistribute(null, $get, $set))
+                        ->rule(fn(callable $get) => function (string $attribute, $value, \Closure $fail) use ($get) {
+                            $sum = collect(array_keys(Treasury::PAYMENT_SPLIT))
+                                ->sum(fn($f) => (float) ($get($f) ?: 0));
+                            if (round($sum, 2) !== round((float) $value, 2)) {
+                                $fail('مجموع توزيع طرق الدفع (' . number_format($sum, 2) . ') لا يساوي المبلغ (' . number_format((float) $value, 2) . ').');
+                            }
+                        })
+                        ->columnSpanFull(),
+
+                    ...$splitInputs,
+                ]),
         ]);
     }
 
@@ -95,6 +237,16 @@ class TreasuryResource extends Resource
                 ->sortable()
                 ->searchable(),
 
+            Tables\Columns\TextColumn::make('status')
+                ->label('الحالة')
+                ->badge()
+                ->formatStateUsing(fn($state) => Treasury::statusLabels()[$state] ?? $state)
+                ->color(fn($state) => match ($state) {
+                    Treasury::STATUS_CONFIRMED => 'success',
+                    Treasury::STATUS_CANCELLED => 'danger',
+                    default => 'gray',
+                }),
+
             Tables\Columns\TextColumn::make('transaction_date')
                 ->label('تاريخ المعاملة')
                 ->date()
@@ -102,65 +254,94 @@ class TreasuryResource extends Resource
 
             Tables\Columns\TextColumn::make('account.name')->label(__('treasury.account')),
             Tables\Columns\TextColumn::make('amount')->label(__('treasury.amount')),
-            Tables\Columns\TextColumn::make('type')->label(__('treasury.type'))->formatStateUsing(fn($state) => __('treasury.' . $state)),
+            Tables\Columns\TextColumn::make('type')
+                ->label(__('treasury.type'))
+                ->formatStateUsing(fn($state) => __('treasury.' . $state))
+                ->visible(fn() => static::receiptType() === null),
+            Tables\Columns\TextColumn::make('maintenance_record_id')
+                ->label('أمر الصيانة')
+                ->formatStateUsing(fn($state) => '#' . $state)
+                ->placeholder('-'),
             Tables\Columns\TextColumn::make('reference')->label(__('treasury.reference')),
-            Tables\Columns\TextColumn::make('note')->label(__('treasury.note')),
-            // Tables\Columns\TagsColumn::make('tags.name')->label(__('treasury.tags')),
-            Tables\Columns\TextColumn::make('created_at')->label(__('treasury.created_at'))->date(),
+            Tables\Columns\TextColumn::make('note')->label(__('treasury.note'))->limit(40),
+            Tables\Columns\TextColumn::make('created_at')->label(__('treasury.created_at'))->date()
+                ->toggleable(isToggledHiddenByDefault: true),
 
         ])->filters([
-                    Tables\Filters\Filter::make('date_range')
-                        ->form([
-                            Forms\Components\DatePicker::make('from')->label('من تاريخ'),
-                            Forms\Components\DatePicker::make('to')->label('إلى تاريخ'),
-                        ])
-                        ->query(function (Builder $query, array $data) {
-                            return $query
-                                ->when($data['from'], fn($q) => $q->whereDate('transaction_date', '>=', $data['from']))
-                                ->when($data['to'], fn($q) => $q->whereDate('transaction_date', '<=', $data['to']));
-                        }),
-
-                    Tables\Filters\SelectFilter::make('type')
-                        ->label('النوع')
-                        ->options([
-                            'income' => 'إيراد',
-                            'expense' => 'مصروف',
-                        ])
-                        // ->query(function (Builder $query, $state) {
-                        //     $query->when($state, fn($q) => $q->where('type', $state));
-                        // })
-                                                ,
-
-                    // Tables\Filters\Filter::make('tags')
-                    //     ->form([
-                    //         Forms\Components\Select::make('tags')
-                    //             ->label('الوسوم')
-                    //             ->options(\App\Models\Tag::pluck('name', 'id')->toArray())
-                    //             ->multiple()
-                    //             ->preload()
-                    //     ])
-                    //     ->query(function (Builder $query, array $data) {
-                    //         if (isset($data['tags']) && count($data['tags'])) {
-                    //             $query->whereHas('tags', fn($q) => $q->whereIn('tags.id', $data['tags']));
-                    //         }
-                    //     }),
+            Tables\Filters\Filter::make('date_range')
+                ->form([
+                    Forms\Components\DatePicker::make('from')->label('من تاريخ'),
+                    Forms\Components\DatePicker::make('to')->label('إلى تاريخ'),
                 ])
+                ->query(function (Builder $query, array $data) {
+                    return $query
+                        ->when($data['from'], fn($q) => $q->whereDate('transaction_date', '>=', $data['from']))
+                        ->when($data['to'], fn($q) => $q->whereDate('transaction_date', '<=', $data['to']));
+                }),
+
+            Tables\Filters\SelectFilter::make('type')
+                ->label('النوع')
+                ->options([
+                    'income' => 'إيراد',
+                    'expense' => 'مصروف',
+                ])
+                ->visible(fn() => static::receiptType() === null),
+
+            Tables\Filters\SelectFilter::make('status')
+                ->label('الحالة')
+                ->options(Treasury::statusLabels()),
+        ])
             ->actions([
                 Tables\Actions\EditAction::make(),
-                \Torgodly\Html2Media\Tables\Actions\Html2MediaAction::make('print_receipt')
+
+                Tables\Actions\Action::make('confirm')
+                    ->label('تأكيد')
+                    ->icon('heroicon-o-check-circle')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->modalHeading('تأكيد الإيصال')
+                    ->modalDescription('بعد التأكيد لا يمكن تعديل الإيصال أو حذفه، ويمكن طباعته.')
+                    ->visible(fn(Treasury $record) => Gate::allows('confirm', $record))
+                    ->action(function (Treasury $record) {
+                        $record->confirm();
+                        Notification::make()->title('تم تأكيد الإيصال')->success()->send();
+                    }),
+
+                Tables\Actions\Action::make('cancel')
+                    ->label('إلغاء')
+                    ->icon('heroicon-o-x-circle')
+                    ->color('danger')
+                    ->modalHeading('إلغاء الإيصال')
+                    ->modalDescription('يبقى الإيصال في النظام بحالة "ملغي" ولا يدخل في التقارير. لا يمكن التراجع.')
+                    ->form([
+                        Forms\Components\TextInput::make('cancel_reason')
+                            ->label('سبب الإلغاء')
+                            ->required()
+                            ->maxLength(255),
+                    ])
+                    ->visible(fn(Treasury $record) => Gate::allows('cancel', $record))
+                    ->action(function (Treasury $record, array $data) {
+                        $record->cancel($data['cancel_reason']);
+                        Notification::make()->title('تم إلغاء الإيصال')->success()->send();
+                    }),
+
+                // الطباعة للإيصال المؤكد فقط؛ وتُسجَّل أول طباعة وعدد مرات الطباعة
+                TrackedHtml2MediaAction::make('print_receipt')
                     ->label('طباعة الإيصال')
                     ->icon('heroicon-o-printer')
                     ->preview()
-                    ->content(fn($record) => view('treasury-receipt', ['receipt' => $record])),
-            ]);
+                    ->visible(fn(Treasury $record) => $record->isConfirmed())
+                    ->onPrint(fn(Treasury $record) => $record->markPrinted())
+                    ->content(fn(Treasury $record) => view('treasury-receipt', [
+                        'receipt' => $record->loadMissing(['account', 'maintenanceRecord.car.customer']),
+                    ])),
+            ])
+            ->defaultSort('id', 'desc');
     }
-
 
     public static function getRelations(): array
     {
-        return [
-            //
-        ];
+        return [];
     }
 
     public static function getPages(): array
@@ -191,5 +372,4 @@ class TreasuryResource extends Resource
     {
         return __('treasury.plural_label');
     }
-
 }

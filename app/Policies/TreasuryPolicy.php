@@ -39,7 +39,7 @@ class TreasuryPolicy
      */
     public function update(User $user, Treasury $treasury): bool
     {
-        return $user->can('update_treasury');
+        return $user->can('update_treasury') && $treasury->isEditable();
     }
 
     /**
@@ -47,7 +47,7 @@ class TreasuryPolicy
      */
     public function delete(User $user, Treasury $treasury): bool
     {
-        return $user->can('delete_treasury');
+        return $user->can('delete_treasury') && $treasury->isEditable();
     }
 
     /**
@@ -104,5 +104,20 @@ class TreasuryPolicy
     public function reorder(User $user): bool
     {
         return $user->can('reorder_treasury');
+    }
+
+    /** تأكيد إيصال مسودة */
+    public function confirm(User $user, Treasury $treasury): bool
+    {
+        return $user->can('confirm_treasury')
+            && $treasury->status === Treasury::STATUS_DRAFT;
+    }
+
+    /** إلغاء إيصال: بصلاحية مستقلة، ولا يلغي المستخدم إيصالا أنشأه بنفسه */
+    public function cancel(User $user, Treasury $treasury): bool
+    {
+        return $user->can('cancel_treasury')
+            && ! $treasury->isCancelled()
+            && (int) $treasury->created_by !== (int) $user->id;
     }
 }
