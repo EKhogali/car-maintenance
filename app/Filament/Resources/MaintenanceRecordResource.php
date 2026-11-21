@@ -534,7 +534,7 @@ class MaintenanceRecordResource extends Resource
                     ->icon('heroicon-o-printer')
                     ->preview() // ✅ This works now
                     // ->content(fn ($record) => view('car-receive-form', ['car' => $record])),
-                    ->content(fn($record) => view('car-receive-form', ['car' => $record->car])),
+                    ->content(fn($record) => view('car-receive-form', ['car' => $record->car, 'record' => $record])),
 
 
 

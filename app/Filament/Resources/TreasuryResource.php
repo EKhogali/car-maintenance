@@ -26,10 +26,38 @@ class TreasuryResource extends Resource
     public static function form(Form $form): Form
     {
         return $form->schema([
-            Forms\Components\DatePicker::make('transaction_date')
+            Forms\Components\Placeholder::make('auto_receipt_no')
+                ->label('رقم الإيصال الآلي')
+                ->content(fn($record) => $record?->id ?? 'يُنشأ تلقائيا عند الحفظ'),
+
+            Forms\Components\TextInput::make('manual_receipt_no')
+                ->label('رقم الإيصال اليدوي')
+                ->maxLength(50)
+                ->unique(table: 'treasuries', column: 'manual_receipt_no', ignoreRecord: true)
+                ->validationMessages(['unique' => 'رقم الإيصال اليدوي مستخدم من قبل في إيصال آخر.'])
+                ->dehydrateStateUsing(fn($state) => filled($state) ? trim($state) : null),
+
+            // التاريخ يُكتب كتابة (يوم/شهر/سنة) بدل اختياره من التقويم، ويُحفظ في القاعدة بصيغة Y-m-d كما كان
+            Forms\Components\TextInput::make('transaction_date')
                 ->label('تاريخ المعاملة')
-                ->default(now())
-                ->required(),
+                ->placeholder('يوم/شهر/سنة  مثال: 21/11/2026')
+                ->mask('99/99/9999')
+                ->required()
+                ->rule('date_format:d/m/Y')
+                ->validationMessages(['date_format' => 'اكتب التاريخ بالصيغة يوم/شهر/سنة، مثل 21/11/2026'])
+                ->formatStateUsing(function ($state) {
+                    if (blank($state)) {
+                        return null;
+                    }
+                    try {
+                        return \Carbon\Carbon::parse($state)->format('d/m/Y');
+                    } catch (\Throwable $e) {
+                        return $state;
+                    }
+                })
+                ->dehydrateStateUsing(fn($state) => filled($state)
+                    ? \Carbon\Carbon::createFromFormat('d/m/Y', $state)->format('Y-m-d')
+                    : null),
             Forms\Components\Select::make('account_id')
                 ->label(__('treasury.account'))
                 ->relationship('account', 'name') // assumes Treasury belongsTo Account
@@ -56,6 +84,17 @@ class TreasuryResource extends Resource
     public static function table(Table $table): Table
     {
         return $table->columns([
+            Tables\Columns\TextColumn::make('id')
+                ->label('رقم الإيصال الآلي')
+                ->sortable()
+                ->searchable(),
+
+            Tables\Columns\TextColumn::make('manual_receipt_no')
+                ->label('رقم الإيصال اليدوي')
+                ->placeholder('-')
+                ->sortable()
+                ->searchable(),
+
             Tables\Columns\TextColumn::make('transaction_date')
                 ->label('تاريخ المعاملة')
                 ->date()
@@ -105,7 +144,15 @@ class TreasuryResource extends Resource
                     //             $query->whereHas('tags', fn($q) => $q->whereIn('tags.id', $data['tags']));
                     //         }
                     //     }),
-                ]);
+                ])
+            ->actions([
+                Tables\Actions\EditAction::make(),
+                \Torgodly\Html2Media\Tables\Actions\Html2MediaAction::make('print_receipt')
+                    ->label('طباعة الإيصال')
+                    ->icon('heroicon-o-printer')
+                    ->preview()
+                    ->content(fn($record) => view('treasury-receipt', ['receipt' => $record])),
+            ]);
     }
 
 

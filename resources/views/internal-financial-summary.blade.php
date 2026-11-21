@@ -63,11 +63,11 @@
 
 
 <!-- Totals Summary -->
-<div style="background: #c9a15d; color: white; padding: 8px; margin-top: 20px; font-weight: bold;">الإجماليات</div>
+<div style="background:#f6efe2; color:#3e2f92; border-right:4px solid #c9a15d; padding: 8px; margin-top: 20px; font-weight: bold;">الإجماليات</div>
 
 
 <table style="width: 100%; border-collapse: collapse; margin-top: 10px;" border="1">
-    <thead style="background: #f8e4b8;">
+    <thead style="background: #faf5ea;">
         <tr>
             <th style="padding: 6px;">الجهة</th>
             <th style="padding: 6px;">النسبة</th>
@@ -100,11 +100,7 @@
             <td style="padding: 6px;">/</td>
             <td style="padding: 6px;">{{ number_format($partsTotal, 2) }}</td>
         </tr>
-        <tr>
-            <td style="padding: 6px;">حصة المدير التنفيذي: </td>
-            <td style="padding: 6px;">{{ $supervisorPct }}%</td>
-            <td style="padding: 6px;">{{ number_format($supervisorAmount, 2) }}</td>
-        </tr>
+        {{-- حصة المسؤول الفني (المشرف) مخفية من المطبوعات فقط، وما زالت محسوبة ومحفوظة داخليا في supervisor_amount --}}
         <tr style="font-weight: bold; background: #f5f5f5;">
             <td style="padding: 6px;">حصة الشركة</td>
             <td style="padding: 6px;">باقي المبلغ</td>

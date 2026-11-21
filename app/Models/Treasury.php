@@ -15,6 +15,7 @@ class Treasury extends Model
         'amount',
         'type',
         'reference',
+        'manual_receipt_no',
         'note',
         'created_by',
         'updated_by',

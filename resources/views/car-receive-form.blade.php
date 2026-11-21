@@ -10,10 +10,16 @@
     </div>
 
     <!-- Car Info Title -->
-    <div style="background: #c9a15d; color: white; padding: 6px; font-weight: bold;">استمارة فحص السيارة</div>
+    <div style="background:#f6efe2; color:#3e2f92; border-right:4px solid #c9a15d; padding: 6px; font-weight: bold;">استمارة فحص السيارة</div>
 
     <!-- Car Details Table -->
     <table style="width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12px;">
+        @if(!empty($record))
+        <tr>
+            <td style="padding: 4px; border: 1px solid #3e2f92; width: 25%;"><strong>رقم أمر الصيانة:</strong></td>
+            <td style="padding: 4px; border: 1px solid #3e2f92;"><strong>{{ $record->id }}</strong></td>
+        </tr>
+        @endif
         <tr>
             <td style="padding: 4px; border: 1px solid #3e2f92; width: 25%;"><strong>اسم الزبون:</strong></td>
             <td style="padding: 4px; border: 1px solid #3e2f92;">{{ $car->customer->name }}</td>
@@ -41,21 +47,21 @@
     </table>
 
     <!-- Car Image Section -->
-    <div style="background: #c9a15d; color: white; padding: 6px; font-weight: bold; margin-top: 10px;">صور السيارة عند الاستلام</div>
+    <div style="background:#f6efe2; color:#3e2f92; border-right:4px solid #c9a15d; padding: 6px; font-weight: bold; margin-top: 10px;">صور السيارة عند الاستلام</div>
     <div style="display: block; margin-top: 10px;">
         <img src="{{ asset('storage/car_sample.jpg') }}" style="width: 100%; max-width: 290px; height: auto; display: block;">
     </div>
 
     <!-- Initial Check -->
-    <div style="background: #c9a15d; color: white; padding: 6px; font-weight: bold; margin-top: 10px;">الفحص الأولي</div>
+    <div style="background:#f6efe2; color:#3e2f92; border-right:4px solid #c9a15d; padding: 6px; font-weight: bold; margin-top: 10px;">الفحص الأولي</div>
     <div style="border: 1px solid #3e2f92; height: 80px; margin-top: 10px;"></div>
 
     <!-- Other Notes -->
-    <div style="background: #c9a15d; color: white; padding: 6px; font-weight: bold; margin-top: 10px;">ملاحظات أخرى</div>
+    <div style="background:#f6efe2; color:#3e2f92; border-right:4px solid #c9a15d; padding: 6px; font-weight: bold; margin-top: 10px;">ملاحظات أخرى</div>
     <div style="border: 1px solid #3e2f92; height: 100px; margin-top: 10px;"></div>
 
     <!-- Spare Parts -->
-    <div style="background: #c9a15d; color: white; padding: 4px 6px; font-weight: bold; margin-top: 10px;"><strong>قطع الغيار</strong></div>
+    <div style="background:#f6efe2; color:#3e2f92; border-right:4px solid #c9a15d; padding: 4px 6px; font-weight: bold; margin-top: 10px;"><strong>قطع الغيار</strong></div>
     <div style="border: 1px solid #3e2f92; height: 100px; margin-top: 5px;"></div>
 
     <!-- Signatures -->

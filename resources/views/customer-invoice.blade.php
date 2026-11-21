@@ -10,10 +10,14 @@
     </div>
 
     <!-- Title -->
-    <div style="background: #c9a15d; color: white; padding: 6px; font-weight: bold;">فاتورة صيانة</div>
+    <div style="background:#f6efe2; color:#3e2f92; border-right:4px solid #c9a15d; padding: 6px; font-weight: bold;">فاتورة صيانة</div>
 
     <!-- Customer & Car Info -->
     <table style="width: 100%; border-collapse: collapse; margin-top: 10px;">
+        <tr>
+            <td style="padding: 5px;"><strong>رقم أمر الصيانة:</strong></td>
+            <td style="padding: 5px;"><strong>{{ $record->id }}</strong></td>
+        </tr>
         <tr>
             <td style="padding: 5px;"><strong>الزبون:</strong></td>
             <td style="padding: 5px;">{{ $record->car->customer->name }}</td>
@@ -35,11 +39,11 @@
     </table>
 
     <!-- Services Table -->
-    <div style="background: #c9a15d; color: white; padding: 6px; font-weight: bold; margin-top: 20px;">الخدمات المقدمة
+    <div style="background:#f6efe2; color:#3e2f92; border-right:4px solid #c9a15d; padding: 6px; font-weight: bold; margin-top: 20px;">الخدمات المقدمة
     </div>
     <table style="width: 100%; border-collapse: collapse;" border="1">
         <thead>
-            <tr style="background: #f8e4b8;">
+            <tr style="background: #faf5ea;">
                 <th style="padding: 6px;">الخدمة</th>
                 <!-- <th style="padding: 6px;">السعر</th> -->
             </tr>
@@ -57,11 +61,11 @@
     </table>
 
     <!-- Parts Table (With Price and Subtotal) -->
-    <div style="background: #c9a15d; color: white; padding: 6px; font-weight: bold; margin-top: 20px;">القطع المستخدمة
+    <div style="background:#f6efe2; color:#3e2f92; border-right:4px solid #c9a15d; padding: 6px; font-weight: bold; margin-top: 20px;">القطع المستخدمة
     </div>
     <table style="width: 100%; border-collapse: collapse;" border="1">
         <thead>
-            <tr style="background: #f8e4b8;">
+            <tr style="background: #faf5ea;">
                 <th style="padding: 6px; text-align: center; vertical-align: middle;">القطعة</th>
                 <th style="padding: 6px; text-align: center; vertical-align: middle;">الكمية</th>
                 <th style="padding: 6px; text-align: center; vertical-align: middle;">سعر الوحدة</th>
@@ -110,8 +114,8 @@
             <td style="padding: 5px;">{{ number_format($record->discount, 2) }} د.ل</td>
         </tr>
         <tr>
-            <td style="padding: 5px; background: #c9a15d; color: white;"><strong>الإجمالي بعد الخصم:</strong></td>
-            <td style="padding: 5px; background: #c9a15d; color: white;">
+            <td style="padding: 5px; background:#f6efe2; color:#3e2f92; font-weight:bold;"><strong>الإجمالي بعد الخصم:</strong></td>
+            <td style="padding: 5px; background:#f6efe2; color:#3e2f92; font-weight:bold;">
                 {{ number_format(($serviceTotal + $partsTotal) - $record->discount, 2) }} د.ل</td>
         </tr>
         @if($record->advance_payment > 0)
@@ -121,8 +125,8 @@
             </tr>
         @endif
         <tr>
-            <td style="padding: 5px; background: #3e2f92; color: white;"><strong>المبلغ المتبقي:</strong></td>
-            <td style="padding: 5px; background: #3e2f92; color: white;">
+            <td style="padding: 5px; background:#eceaf6; color:#3e2f92; font-weight:bold;"><strong>المبلغ المتبقي:</strong></td>
+            <td style="padding: 5px; background:#eceaf6; color:#3e2f92; font-weight:bold;">
                 {{ number_format(($serviceTotal + $partsTotal) - $record->discount - $record->advance_payment, 2) }} د.ل
             </td>
         </tr>

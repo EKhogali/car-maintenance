@@ -2,8 +2,7 @@
 @if($records->isEmpty())
     <p style="color:red;">لا توجد نتائج للفترة المحددة.</p>
 @else
-    {{-- your loop and report content --}}
-@endif
+    {{-- المحتوى أدناه، و @endif في نهاية الملف يغلق هذا الشرط --}}
 
 
 @php
@@ -29,7 +28,7 @@
         </div>
     </div>
 
-    <h3 style="text-align:center;background:#c9a15d;color:#fff;padding:6px;margin:0 0 15px;">
+    <h3 style="text-align:center;background:#f6efe2;color:#3e2f92;border-right:4px solid #c9a15d;padding:6px;margin:0 0 15px;">
         تقرير أعمال الفني
     </h3>
 
@@ -47,7 +46,8 @@
     {{-- Table of records --}}
     <table style="width:100%;border-collapse:collapse;" border="1">
         <thead>
-            <tr style="background:#f8e4b8;">
+            <tr style="background:#faf5ea;">
+                <th style="padding:5px;">رقم الأمر</th>
                 <th style="padding:5px;">التاريخ</th>
                 <th style="padding:5px;">السيارة / اللوحة</th>
                 <th style="padding:5px;">قيمة الخدمات</th>
@@ -62,6 +62,7 @@
                     $prt = $rec->partUsages->sum(fn($u) => $u->quantity*$u->unit_price);
                 @endphp
                 <tr>
+                    <td style="padding:5px;">{{ $rec->id }}</td>
                     <td style="padding:5px;">{{ $rec->service_date }}</td>
                     <td style="padding:5px;">
                         {{ $rec->car->license_plate }}<br>
@@ -75,7 +76,7 @@
         </tbody>
         <tfoot>
             <tr style="background:#eee;font-weight:bold;">
-                <td colspan="2" style="padding:6px;text-align:center;">الإجماليات</td>
+                <td colspan="3" style="padding:6px;text-align:center;">الإجماليات</td>
                 <td style="padding:6px;">{{ number_format($totals['services'],2) }}</td>
                 <td style="padding:6px;">{{ number_format($totals['parts'],2) }}</td>
                 <td style="padding:6px;">{{ number_format($overall,2) }}</td>

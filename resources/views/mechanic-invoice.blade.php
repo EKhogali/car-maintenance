@@ -22,7 +22,7 @@
     </div>
 
     {{-- Title --}}
-    <h3 style="text-align:center; margin:0 0 15px; background:#c9a15d; color:#fff; padding:6px;">فاتورة فني الصيانة</h3>
+    <h3 style="text-align:center; margin:0 0 15px; background:#f6efe2; color:#3e2f92; border-right:4px solid #c9a15d; padding:6px;">فاتورة فني الصيانة</h3>
 
     {{-- Basic Info --}}
     <table style="width:100%; border-collapse:collapse; margin-bottom:15px;">
@@ -41,10 +41,10 @@
     </table>
 
     {{-- Services --}}
-    <div style="background:#c9a15d; color:#fff; padding:6px; font-weight:bold;">الخدمات المنفذة</div>
+    <div style="background:#f6efe2; color:#3e2f92; border-right:4px solid #c9a15d; padding:6px; font-weight:bold;">الخدمات المنفذة</div>
     <table style="width:100%; border-collapse:collapse;" border="1">
         <thead>
-            <tr style="background:#f8e4b8;">
+            <tr style="background:#faf5ea;">
                 <th style="padding:6px;">الخدمة</th>
                 <th style="padding:6px;">السعر</th>
             </tr>
