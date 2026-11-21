@@ -397,13 +397,17 @@ class MaintenanceRecordResource extends Resource
                                 'car',
                                 fn($cq) =>
                                 $cq->where('make', 'like', $like)
+                                    ->orWhere('model', 'like', $like)
                                     ->orWhere('license_plate', 'like', $like)
+                                    ->orWhere('vin', 'like', $like)
                             )
                             ->orWhereHas(
                                 'car.customer',
                                 fn($cq) =>
                                 $cq->where('name', 'like', $like)
-                            );
+                                    ->orWhere('phone', 'like', $like)
+                            )
+                            ->orWhereHas('mechanic', fn($mq) => $mq->where('name', 'like', $like));
                     });
                 })
                 ->wrap()   // let long values wrap nicely
@@ -490,7 +494,51 @@ class MaintenanceRecordResource extends Resource
                 Tables\Filters\Filter::make('due')
                     ->label(__('maintenance.filter.due'))
                     ->query(fn($query) => $query->whereDate('next_due_date', '<=', now())),
+
+                Tables\Filters\Filter::make('customer')
+                    ->form([
+                        Forms\Components\Select::make('customer_id')
+                            ->label('الزبون')
+                            ->searchable()
+                            ->getSearchResultsUsing(fn(string $search) => \App\Models\Customer::query()
+                                ->where('name', 'like', "%{$search}%")->orWhere('phone', 'like', "%{$search}%")
+                                ->limit(30)->pluck('name', 'id'))
+                            ->getOptionLabelUsing(fn($value) => \App\Models\Customer::find($value)?->name),
+                    ])
+                    ->query(fn(Builder $query, array $data) => $query->when(
+                        $data['customer_id'] ?? null,
+                        fn($q, $id) => $q->whereHas('car', fn($c) => $c->where('customer_id', $id))
+                    ))
+                    ->indicateUsing(fn(array $data) => ($data['customer_id'] ?? null)
+                        ? 'الزبون: ' . \App\Models\Customer::find($data['customer_id'])?->name : null),
+
+                Tables\Filters\SelectFilter::make('mechanic_id')
+                    ->label('الفني')
+                    ->relationship('mechanic', 'name')
+                    ->searchable()
+                    ->preload(),
+
+                Tables\Filters\Filter::make('service_date')
+                    ->form([
+                        Forms\Components\DatePicker::make('from')->label('تاريخ الخدمة من'),
+                        Forms\Components\DatePicker::make('to')->label('تاريخ الخدمة إلى'),
+                    ])
+                    ->query(fn(Builder $query, array $data) => $query
+                        ->when($data['from'] ?? null, fn($q, $d) => $q->whereDate('service_date', '>=', $d))
+                        ->when($data['to'] ?? null, fn($q, $d) => $q->whereDate('service_date', '<=', $d))),
+
+                Tables\Filters\SelectFilter::make('payment_method')
+                    ->label('طريقة الدفع')
+                    ->options(['0' => 'نقدي', '1' => 'بطاقة', '2' => 'تحويل']),
+
+                Tables\Filters\TernaryFilter::make('has_parts')
+                    ->label('بها قطع غيار')
+                    ->queries(
+                        true: fn(Builder $q) => $q->whereHas('partUsages'),
+                        false: fn(Builder $q) => $q->whereDoesntHave('partUsages'),
+                    ),
             ])
+            ->filtersFormColumns(2)
             ->actions([
                 // Tables\Actions\ViewAction::make(),
                 Tables\Actions\EditAction::make(),

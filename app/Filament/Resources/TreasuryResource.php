@@ -40,6 +40,7 @@ class TreasuryResource extends Resource implements HasShieldPermissions
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
+            ->with(['account', 'maintenanceRecord.car.customer'])
             ->when(static::receiptType(), fn(Builder $q, $type) => $q->where('type', $type));
     }
 
@@ -168,7 +169,11 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                         ->label('أمر الصيانة')
                         ->placeholder('ابحث برقم الأمر أو اللوحة أو اسم الزبون أو هاتفه')
                         ->searchable()
-                        ->default(fn() => request()->query('maintenance_record_id'))
+                        ->default(fn() => request()->query('maintenance_record_id')
+                            ?? (request()->query('customer_id')
+                                ? MaintenanceRecord::whereHas('car', fn($q) => $q->where('customer_id', request()->query('customer_id')))
+                                    ->latest('id')->value('id')
+                                : null))
                         ->getSearchResultsUsing(function (string $search) {
                             $like = "%{$search}%";
                             return MaintenanceRecord::query()
@@ -260,8 +265,22 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                 ->visible(fn() => static::receiptType() === null),
             Tables\Columns\TextColumn::make('maintenance_record_id')
                 ->label('أمر الصيانة')
-                ->formatStateUsing(fn($state) => '#' . $state)
-                ->placeholder('-'),
+                ->formatStateUsing(fn($state, Treasury $record) => static::maintenanceRecordLabel($record->maintenanceRecord))
+                ->placeholder('-')
+                ->wrap()
+                // البحث العام يشمل بيانات أمر الصيانة: رقمه، اللوحة، الماركة، اسم الزبون وهاتفه
+                ->searchable(query: function (Builder $query, string $search): Builder {
+                    $like = "%{$search}%";
+                    return $query->orWhere(function (Builder $q) use ($search, $like) {
+                        if (ctype_digit(ltrim($search, '#'))) {
+                            $q->orWhere('maintenance_record_id', (int) ltrim($search, '#'));
+                        }
+                        $q->orWhereHas('maintenanceRecord.car', fn($c) => $c->where('license_plate', 'like', $like)
+                            ->orWhere('make', 'like', $like))
+                            ->orWhereHas('maintenanceRecord.car.customer', fn($c) => $c->where('name', 'like', $like)
+                                ->orWhere('phone', 'like', $like));
+                    });
+                }),
             Tables\Columns\TextColumn::make('reference')->label(__('treasury.reference')),
             Tables\Columns\TextColumn::make('note')->label(__('treasury.note'))->limit(40),
             Tables\Columns\TextColumn::make('created_at')->label(__('treasury.created_at'))->date()
@@ -290,8 +309,54 @@ class TreasuryResource extends Resource implements HasShieldPermissions
             Tables\Filters\SelectFilter::make('status')
                 ->label('الحالة')
                 ->options(Treasury::statusLabels()),
+
+            Tables\Filters\SelectFilter::make('account_id')
+                ->label('الحساب')
+                ->relationship('account', 'name')
+                ->searchable()
+                ->preload(),
+
+            Tables\Filters\Filter::make('customer')
+                ->form([
+                    Forms\Components\Select::make('customer_id')
+                        ->label('الزبون')
+                        ->searchable()
+                        ->getSearchResultsUsing(fn(string $search) => \App\Models\Customer::query()
+                            ->where('name', 'like', "%{$search}%")->orWhere('phone', 'like', "%{$search}%")
+                            ->limit(30)->pluck('name', 'id'))
+                        ->getOptionLabelUsing(fn($value) => \App\Models\Customer::find($value)?->name),
+                ])
+                ->query(fn(Builder $query, array $data) => $query->when(
+                    $data['customer_id'] ?? null,
+                    fn($q, $id) => $q->whereHas('maintenanceRecord.car', fn($c) => $c->where('customer_id', $id))
+                ))
+                ->indicateUsing(fn(array $data) => ($data['customer_id'] ?? null)
+                    ? 'الزبون: ' . \App\Models\Customer::find($data['customer_id'])?->name : null),
+
+            Tables\Filters\Filter::make('maintenance_record')
+                ->form([
+                    Forms\Components\TextInput::make('maintenance_record_id')->label('رقم أمر الصيانة')->numeric(),
+                ])
+                ->query(fn(Builder $query, array $data) => $query->when(
+                    $data['maintenance_record_id'] ?? null,
+                    fn($q, $id) => $q->where('maintenance_record_id', $id)
+                ))
+                ->indicateUsing(fn(array $data) => ($data['maintenance_record_id'] ?? null)
+                    ? 'أمر الصيانة #' . $data['maintenance_record_id'] : null),
+
+            Tables\Filters\Filter::make('amount_range')
+                ->form([
+                    Forms\Components\TextInput::make('min')->label('المبلغ من')->numeric(),
+                    Forms\Components\TextInput::make('max')->label('المبلغ إلى')->numeric(),
+                ])
+                ->query(fn(Builder $query, array $data) => $query
+                    ->when(filled($data['min'] ?? null), fn($q) => $q->where('amount', '>=', $data['min']))
+                    ->when(filled($data['max'] ?? null), fn($q) => $q->where('amount', '<=', $data['max']))),
         ])
+        ->filtersFormColumns(2)
             ->actions([
+                Tables\Actions\ViewAction::make()
+                    ->hidden(fn(Treasury $record) => Gate::allows('update', $record)),
                 Tables\Actions\EditAction::make(),
 
                 Tables\Actions\Action::make('confirm')
@@ -349,6 +414,7 @@ class TreasuryResource extends Resource implements HasShieldPermissions
         return [
             'index' => Pages\ListTreasuries::route('/'),
             'create' => Pages\CreateTreasury::route('/create'),
+            'view' => Pages\ViewTreasury::route('/{record}'),
             'edit' => Pages\EditTreasury::route('/{record}/edit'),
         ];
     }

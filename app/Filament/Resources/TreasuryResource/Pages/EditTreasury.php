@@ -8,11 +8,14 @@ use Filament\Resources\Pages\EditRecord;
 
 class EditTreasury extends EditRecord
 {
+    use Concerns\HasReceiptNavigation;
+
     protected static string $resource = TreasuryResource::class;
 
     protected function getHeaderActions(): array
     {
         return [
+            ...$this->receiptNavigationActions(),
             Actions\DeleteAction::make(),
         ];
     }

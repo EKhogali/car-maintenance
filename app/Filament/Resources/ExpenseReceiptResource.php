@@ -26,6 +26,7 @@ class ExpenseReceiptResource extends TreasuryResource
         return [
             'index' => Pages\ListExpenseReceipts::route('/'),
             'create' => Pages\CreateExpenseReceipt::route('/create'),
+            'view' => Pages\ViewExpenseReceipt::route('/{record}'),
             'edit' => Pages\EditExpenseReceipt::route('/{record}/edit'),
         ];
     }

@@ -26,6 +26,7 @@ class IncomeReceiptResource extends TreasuryResource
         return [
             'index' => Pages\ListIncomeReceipts::route('/'),
             'create' => Pages\CreateIncomeReceipt::route('/create'),
+            'view' => Pages\ViewIncomeReceipt::route('/{record}'),
             'edit' => Pages\EditIncomeReceipt::route('/{record}/edit'),
         ];
     }

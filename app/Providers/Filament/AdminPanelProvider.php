@@ -41,8 +41,16 @@ class AdminPanelProvider extends PanelProvider
             ->colors([
                 'primary' => '#3e2f92',   // Deep Violet (main brand color)
                 'secondary' => '#c9a15d', // Gold/Bronze (accent color)
-                'gray' => '#e6e6e6',      // Light Gray (backgrounds, neutral)
+                'gray' => Color::Slate,   // رمادي هادئ متدرج (كان لونا واحدا فاتحا يضعف وضوح النصوص)
+                'success' => Color::Emerald,
+                'danger' => Color::Rose,
             ])
+            // واجهة يغلب عليها البياض والمساحات (البند 23)؛ ألوان الهوية تُضبط لاحقا
+            ->renderHook(
+                \Filament\View\PanelsRenderHook::HEAD_END,
+                fn(): string => view('filament.light-ui')->render(),
+            )
+            ->sidebarCollapsibleOnDesktop()
 
             ->theme(asset('css/filament/admin/theme.css'))
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
