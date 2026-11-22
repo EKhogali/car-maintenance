@@ -165,38 +165,33 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                         ->label('الحالة')
                         ->content(fn($record) => Treasury::statusLabels()[$record?->status ?? Treasury::STATUS_DRAFT]),
 
-                    Forms\Components\TextInput::make('manual_receipt_no')
-                        ->label('رقم الإيصال اليدوي')
-                        ->maxLength(50)
-                        ->unique(table: 'treasuries', column: 'manual_receipt_no', ignoreRecord: true)
-                        ->validationMessages(['unique' => 'رقم الإيصال اليدوي مستخدم من قبل في إيصال آخر.'])
-                        ->dehydrateStateUsing(fn($state) => filled($state) ? trim($state) : null),
+                    // الرقم اليدوي أوقف (لا يظهر في أي مكان)؛ العمود باق في القاعدة بقيمه القديمة دون حذف
 
-                    // التاريخ يُكتب كتابة (يوم/شهر/سنة) بدل اختياره من التقويم، ويُحفظ في القاعدة بصيغة Y-m-d كما كان.
+                    // التاريخ يُكتب كتابة (سنة/شهر/يوم) بدل اختياره من التقويم، ويُحفظ في القاعدة بصيغة Y-m-d كما كان.
                     // يُملأ تلقائيا بتاريخ اليوم، وللقراءة فقط إلا لمن يملك صلاحية "تعديل تاريخ الإيصال"
                     // (والصفحات تفرض ذلك عند الحفظ أيضا، انظر CreateTreasury وEditTreasury)
                     Forms\Components\TextInput::make('transaction_date')
                         ->label('تاريخ المعاملة')
-                        ->placeholder('يوم/شهر/سنة  مثال: 21/11/2026')
-                        ->mask('99/99/9999')
-                        ->default(fn() => now()->format('d/m/Y'))
+                        ->placeholder('سنة/شهر/يوم  مثال: 2026/11/21')
+                        ->mask('9999/99/99')
+                        ->default(fn() => now()->format('Y/m/d'))
                         ->readOnly(fn() => !static::canChangeDate())
                         ->helperText(fn() => static::canChangeDate() ? null : 'يُسجَّل تاريخ اليوم تلقائيا')
                         ->required()
-                        ->rule('date_format:d/m/Y')
-                        ->validationMessages(['date_format' => 'اكتب التاريخ بالصيغة يوم/شهر/سنة، مثل 21/11/2026'])
+                        ->rule('date_format:Y/m/d')
+                        ->validationMessages(['date_format' => 'اكتب التاريخ بالصيغة سنة/شهر/يوم، مثل 2026/11/21'])
                         ->formatStateUsing(function ($state) {
                             if (blank($state)) {
                                 return null;
                             }
                             try {
-                                return \Carbon\Carbon::parse($state)->format('d/m/Y');
+                                return \Carbon\Carbon::parse($state)->format('Y/m/d');
                             } catch (\Throwable $e) {
                                 return $state;
                             }
                         })
                         ->dehydrateStateUsing(fn($state) => filled($state)
-                            ? \Carbon\Carbon::createFromFormat('d/m/Y', $state)->format('Y-m-d')
+                            ? \Carbon\Carbon::createFromFormat('Y/m/d', $state)->format('Y-m-d')
                             : null),
 
                     static::receiptType()
@@ -264,6 +259,29 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                         ))
                         ->columnSpanFull(),
 
+                    // إيصال الصرف قد يكون لمورد (قيمة قطع) أو لفني (صرف مستحقاته)
+                    Forms\Components\Select::make('supplier_id')
+                        ->label('المورد')
+                        ->relationship('supplier', 'name')
+                        ->searchable()
+                        ->preload()
+                        ->visible(fn() => static::receiptType() !== 'income'),
+
+                    Forms\Components\Select::make('mechanic_id')
+                        ->label('الفني (صرف مستحقات)')
+                        ->relationship('mechanic', 'name')
+                        ->searchable()
+                        ->preload()
+                        ->visible(fn() => static::receiptType() !== 'income'),
+
+                    // "وذلك عن": سبب القيمة، يظهر في الإيصال المطبوع تحت التفقيط
+                    Forms\Components\TextInput::make('purpose')
+                        ->label('وذلك عن')
+                        ->placeholder('مثال: دفعة من قيمة صيانة السيارة / ثمن قطع غيار')
+                        ->required()
+                        ->maxLength(255)
+                        ->columnSpanFull(),
+
                     Forms\Components\TextInput::make('reference')->label(__('treasury.reference')),
                     Forms\Components\Textarea::make('note')->label(__('treasury.note'))->columnSpanFull(),
                 ]),
@@ -302,11 +320,6 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                 ->sortable()
                 ->searchable(),
 
-            Tables\Columns\TextColumn::make('manual_receipt_no')
-                ->label('رقم الإيصال اليدوي')
-                ->placeholder('-')
-                ->sortable()
-                ->searchable(),
 
             Tables\Columns\TextColumn::make('status')
                 ->label('الحالة')
@@ -334,6 +347,7 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                 ->formatStateUsing(fn($state, Treasury $record) => static::maintenanceRecordLabel($record->maintenanceRecord))
                 ->placeholder('-')
                 ->wrap()
+                ->url(fn(Treasury $record) => $record->maintenance_record_id ? MaintenanceRecordResource::getUrl('edit', ['record' => $record->maintenance_record_id]) : null)
                 // البحث العام يشمل بيانات أمر الصيانة: رقمه، اللوحة، الماركة، اسم الزبون وهاتفه
                 ->searchable(query: function (Builder $query, string $search): Builder {
                     $like = "%{$search}%";
@@ -347,8 +361,18 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                                 ->orWhere('phone', 'like', $like));
                     });
                 }),
-            Tables\Columns\TextColumn::make('reference')->label(__('treasury.reference')),
-            Tables\Columns\TextColumn::make('note')->label(__('treasury.note'))->limit(40),
+            Tables\Columns\TextColumn::make('customer')
+                ->label('الزبون')
+                ->state(fn(Treasury $record) => $record->maintenanceRecord?->car?->customer?->name)
+                ->placeholder('-')
+                ->url(fn(Treasury $record) => ($id = $record->maintenanceRecord?->car?->customer_id)
+                    ? CustomerResource::getUrl('edit', ['record' => $id]) : null),
+            Tables\Columns\TextColumn::make('supplier.name')->label('المورد')->placeholder('-')
+                ->url(fn(Treasury $record) => $record->supplier_id ? SupplierResource::getUrl('edit', ['record' => $record->supplier_id]) : null)
+                ->visible(fn() => static::receiptType() !== 'income'),
+            Tables\Columns\TextColumn::make('purpose')->label('وذلك عن')->limit(40)->placeholder('-'),
+            Tables\Columns\TextColumn::make('reference')->label(__('treasury.reference'))->toggleable(isToggledHiddenByDefault: true),
+            Tables\Columns\TextColumn::make('note')->label(__('treasury.note'))->limit(40)->toggleable(isToggledHiddenByDefault: true),
             Tables\Columns\TextColumn::make('created_at')->label(__('treasury.created_at'))->date()
                 ->toggleable(isToggledHiddenByDefault: true),
 
@@ -375,6 +399,20 @@ class TreasuryResource extends Resource implements HasShieldPermissions
             Tables\Filters\SelectFilter::make('status')
                 ->label('الحالة')
                 ->options(Treasury::statusLabels()),
+
+            Tables\Filters\SelectFilter::make('supplier_id')
+                ->label('المورد')
+                ->relationship('supplier', 'name')
+                ->searchable()
+                ->preload()
+                ->visible(fn() => static::receiptType() !== 'income'),
+
+            Tables\Filters\SelectFilter::make('mechanic_id')
+                ->label('الفني')
+                ->relationship('mechanic', 'name')
+                ->searchable()
+                ->preload()
+                ->visible(fn() => static::receiptType() !== 'income'),
 
             Tables\Filters\SelectFilter::make('account_id')
                 ->label('الحساب')
@@ -430,7 +468,21 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                     ->visible(fn(Treasury $record) => $record->isConfirmed())
                     ->onPrint(fn(Treasury $record) => $record->markPrinted())
                     ->content(fn(Treasury $record) => view('treasury-receipt', [
-                        'receipt' => $record->loadMissing(['account', 'maintenanceRecord.car.customer']),
+                        'receipt' => $record->loadMissing(['account', 'supplier', 'mechanic', 'maintenanceRecord.car.customer']),
+                        'copies' => 1,
+                    ])),
+
+                // نسختان دفعة واحدة (كل نسخة في صفحة)
+                TrackedHtml2MediaAction::make('print_receipt_2')
+                    ->label('طباعة نسختين')
+                    ->icon('heroicon-o-document-duplicate')
+                    ->color('gray')
+                    ->preview()
+                    ->visible(fn(Treasury $record) => $record->isConfirmed())
+                    ->onPrint(fn(Treasury $record) => $record->markPrinted())
+                    ->content(fn(Treasury $record) => view('treasury-receipt', [
+                        'receipt' => $record->loadMissing(['account', 'supplier', 'mechanic', 'maintenanceRecord.car.customer']),
+                        'copies' => 2,
                     ])),
 
                 // وللمسودة يظهر زر "طباعة الإيصال" في نفس المكان: تأكيد وطباعة، أو رسالة توضح السبب

@@ -1,3 +1,4 @@
+<style>bdi { unicode-bidi: isolate; padding: 0 2px; }</style>
 @php
     $servicesTotal     = $record->services->sum('price');
     $discount          = $record->discount ?? 0;
@@ -22,7 +23,7 @@
     </div>
 
     {{-- Title --}}
-    <h3 style="text-align:center; margin:0 0 15px; background:#eef6fc; color:#1B2A6B; border-right:4px solid #3AA6D8; padding:6px;">فاتورة فني الصيانة</h3>
+    <h3 style="text-align:center; margin:0 0 15px; color:#1B2A6B; border-right:4px solid #3AA6D8; padding:6px;">فاتورة فني الصيانة</h3>
 
     {{-- Basic Info --}}
     <table style="width:100%; border-collapse:collapse; margin-bottom:15px;">
@@ -30,7 +31,7 @@
             <td style="padding:5px;"><strong>رقم الطلب:</strong></td>
             <td style="padding:5px;">{{ $record->id }}</td>
             <td style="padding:5px;"><strong>التاريخ:</strong></td>
-            <td style="padding:5px;">{{ $record->service_date }}</td>
+            <td style="padding:5px;">{{ \App\Support\Fmt::date($record->service_date) }}</td>
         </tr>
         <tr>
             <td style="padding:5px;"><strong>الفني:</strong></td>
@@ -41,10 +42,10 @@
     </table>
 
     {{-- Services --}}
-    <div style="background:#eef6fc; color:#1B2A6B; border-right:4px solid #3AA6D8; padding:6px; font-weight:bold;">الخدمات المنفذة</div>
+    <div style=" color:#1B2A6B; border-right:4px solid #3AA6D8; padding:6px; font-weight:bold;">الخدمات المنفذة</div>
     <table style="width:100%; border-collapse:collapse;" border="1">
         <thead>
-            <tr style="background:#f4f9fd;">
+            <tr style="">
                 <th style="padding:6px;">الخدمة</th>
                 <th style="padding:6px;">السعر</th>
             </tr>
@@ -87,7 +88,7 @@
         <div>www.aqssat.ly</div>
         <div>cars@aqssat.ly</div>
         <div>الهـواتف: 0918043777 / 0928043777</div>
-        <div style="color:#888;">{{ now()->format('Y-m-d H:i:s') }}</div>
+        <div style="color:#888;">{{ now()->format(\App\Support\Fmt::DATETIME) }}</div>
     </div>
 
 </div>

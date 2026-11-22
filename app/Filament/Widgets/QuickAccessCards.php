@@ -41,9 +41,12 @@ class QuickAccessCards extends Widget
                 [Resources\ExpenseReceiptResource::class, 'إيصالات الصرف', 'المصروفات وصرف المبالغ', 'heroicon-o-arrow-up-tray', fn() => Models\Treasury::where('type', 'expense')->effective()->count()],
                 [Resources\TreasuryResource::class, 'كل حركات الخزينة', 'القبض والصرف معا في قائمة واحدة', 'heroicon-o-banknotes', null],
                 [Resources\AccountResource::class, 'الحسابات', 'حسابات الخزينة', 'heroicon-o-building-library', fn() => Models\Account::count()],
+                [Resources\PaymentMethodAccountResource::class, 'الأرصدة الافتتاحية', 'أرصدة النقدي والصكوك والحوالات والبطاقات', 'heroicon-o-wallet', null],
             ]],
             'التقارير' => ['تقارير قابلة للتصفية والطباعة', 'heroicon-o-chart-bar', [
                 [Pages\FinancialReport::class, 'تقرير الخزينة', 'القبض والصرف والصافي حسب الفترة والحساب، مع الطباعة', 'heroicon-o-chart-pie', null],
+                [Pages\PaymentMethodLedger::class, 'حسابات طرق الدفع', 'الأستاذ المساعد للنقدي والصكوك والحوالات والبطاقات', 'heroicon-o-book-open', null],
+                [Pages\MechanicStatement::class, 'مستحقات الفنيين', 'المستحق والمدفوع والمطلوب لكل فني', 'heroicon-o-user-circle', null],
                 [Resources\MechanicResource::class, 'تقارير الفنيين', 'تقرير فترة لكل فني من قائمة الفنيين', 'heroicon-o-document-chart-bar', null],
             ]],
             'البيانات الرئيسية' => ['الزبائن والسيارات والفنيون والقطع والخدمات', 'heroicon-o-circle-stack', [
@@ -51,6 +54,7 @@ class QuickAccessCards extends Widget
                 [Resources\CarResource::class, 'السيارات', 'سيارات الزبائن ونماذج الاستلام', 'heroicon-o-truck', fn() => Models\Car::count()],
                 [Resources\MechanicResource::class, 'الفنيون', 'الفنيون ونسبهم', 'heroicon-o-user-group', fn() => Models\Mechanic::count()],
                 [Resources\PartResource::class, 'قطع الغيار', 'دليل القطع وأسعار التكلفة', 'heroicon-o-cog-6-tooth', fn() => Models\Part::count()],
+                [Resources\SupplierResource::class, 'الموردون', 'موردو القطع وما اشتُري منهم وما صُرف لهم', 'heroicon-o-building-storefront', fn() => Models\Supplier::count()],
                 [Resources\ServiceTypeResource::class, 'الخدمات', 'أنواع الخدمات وأسعارها', 'heroicon-o-clipboard-document-list', fn() => Models\ServiceType::count()],
                 [Resources\ServiceCategoryResource::class, 'تصنيفات الخدمات', 'تجميع الخدمات في تصنيفات', 'heroicon-o-squares-2x2', null],
                 [Resources\TagResource::class, 'الوسوم', 'وسوم لتصنيف حركات الخزينة', 'heroicon-o-tag', null],

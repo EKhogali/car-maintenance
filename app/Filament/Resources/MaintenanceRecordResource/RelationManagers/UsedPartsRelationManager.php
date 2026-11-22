@@ -40,6 +40,8 @@ class UsedPartsRelationManager extends RelationManager
             ->recordTitleAttribute('id')
             ->columns([
                 Tables\Columns\TextColumn::make('part.name')->label('القطعة'),
+                Tables\Columns\TextColumn::make('supplier.name')->label('المورد')->placeholder('-')
+                    ->url(fn($record) => $record->supplier_id ? \App\Filament\Resources\SupplierResource::getUrl('edit', ['record' => $record->supplier_id]) : null),
                 Tables\Columns\TextColumn::make('quantity')->label('الكمية'),
                 Tables\Columns\TextColumn::make('cost_price')
                     ->label('التكلفة (داخلي)')
@@ -60,10 +62,7 @@ class UsedPartsRelationManager extends RelationManager
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make()
-                    ->label('إلغاء القطعة')
-                    ->modalHeading('إلغاء قطعة الغيار من أمر الصيانة')
-                    ->modalDescription('ستُحذف القطعة من هذا الأمر ويُعاد حساب الإجمالي. هل أنت متأكد؟'),
+                // الحذف ممنوع في كل النظام؛ تصحيح السطر الخاطئ يكون بتعديله
             ])
             ->emptyStateHeading('لا توجد قطع غيار في هذا الأمر');
     }

@@ -114,6 +114,7 @@ class CarResource extends Resource
         ->columns([
             Tables\Columns\TextColumn::make('customer.name')
                 ->label(__('car.customer'))
+                ->url(fn($record) => $record->customer_id ? CustomerResource::getUrl('edit', ['record' => $record->customer_id]) : null)
                 ->sortable()
                 ->searchable(),
 

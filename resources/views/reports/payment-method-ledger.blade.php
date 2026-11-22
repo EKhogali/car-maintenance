@@ -1,0 +1,89 @@
+{{-- كشف الأستاذ المساعد لحساب طريقة دفع؛ يُستخدم في الشاشة (بروابط) وفي الطباعة (بلا ألوان تعبئة) --}}
+@php
+    use App\Support\Fmt;
+    $cell = 'padding: 6px 8px; border: 1px solid #999;';
+    $head = $cell . ' font-weight: bold; border-bottom: 2px solid #000;';
+    $link = $print ? '' : 'color:#2A7FC0; text-decoration: underline;';
+@endphp
+<style>.ledger bdi { unicode-bidi: isolate; padding: 0 2px; }</style>
+<div class="ledger" style="font-family: Arial, sans-serif; direction: rtl; color: #000; font-size: 13px; {{ $print ? 'padding: 16px;' : '' }}" dir="rtl">
+    @if ($print)
+        <div style="display:flex; align-items:center; justify-content:space-between;">
+            <div>
+                <div style="font-size: 19px; font-weight: bold;">شركة أقساط لبيع السيارات</div>
+                <div style="font-size: 12px;">ذات مسؤولية محدودة</div>
+            </div>
+            <img src="{{ asset('images/logo-cropped.png') }}" alt="logo" style="width:70px; height:auto;">
+        </div>
+        <div style="text-align:center; font-weight: bold; padding-bottom: 6px; border-bottom: 2px solid #000;">مركز الصيانة فرع جنزور</div>
+        <div style="text-align:center; font-weight: bold; font-size: 17px; margin: 10px 0;">كشف حساب: {{ $ledger['account']->name }}</div>
+    @endif
+
+    <div style="margin-bottom: 8px;">
+        الفترة: من <bdi>{{ Fmt::date($ledger['from']) }}</bdi> إلى <bdi>{{ Fmt::date($ledger['to']) }}</bdi>
+        @if ($print) — تاريخ الطباعة: <bdi>{{ now()->format(Fmt::DATETIME) }}</bdi> @endif
+    </div>
+
+    <table style="width: 100%; border-collapse: collapse; text-align: center;">
+        <thead>
+            <tr>
+                <th style="{{ $head }}">التاريخ</th>
+                <th style="{{ $head }}">رقم الإيصال</th>
+                <th style="{{ $head }}">النوع</th>
+                <th style="{{ $head }}">الزبون / الجهة</th>
+                <th style="{{ $head }}">أمر الصيانة</th>
+                <th style="{{ $head }}">وذلك عن</th>
+                <th style="{{ $head }}">إجمالي الإيصال</th>
+                <th style="{{ $head }}">مدين (قبض)</th>
+                <th style="{{ $head }}">دائن (صرف)</th>
+                <th style="{{ $head }}">الرصيد</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td style="{{ $cell }}" colspan="9"><strong>رصيد أول المدة</strong></td>
+                <td style="{{ $cell }}"><strong><bdi>{{ Fmt::money($ledger['opening']) }}</bdi></strong></td>
+            </tr>
+            @forelse ($ledger['lines'] as $r)
+                <tr>
+                    <td style="{{ $cell }}"><bdi>{{ $r['date'] }}</bdi></td>
+                    <td style="{{ $cell }}">
+                        @if ($print) <bdi>{{ $r['receipt_id'] }}</bdi> @else <a href="{{ $r['receipt_url'] }}" style="{{ $link }}"><bdi>{{ $r['receipt_id'] }}</bdi></a> @endif
+                    </td>
+                    <td style="{{ $cell }}">{{ $r['type'] }}</td>
+                    <td style="{{ $cell }}">
+                        @if (! $print && $r['party_url']) <a href="{{ $r['party_url'] }}" style="{{ $link }}">{{ $r['party'] }}</a> @else {{ $r['party'] }} @endif
+                    </td>
+                    <td style="{{ $cell }}">
+                        @if ($r['order_id'])
+                            @if ($print) <bdi>{{ $r['order_id'] }}</bdi> @else <a href="{{ $r['order_url'] }}" style="{{ $link }}"><bdi>{{ $r['order_id'] }}</bdi></a> @endif
+                        @else - @endif
+                    </td>
+                    <td style="{{ $cell }} text-align:right;">{{ $r['purpose'] ?: '-' }}</td>
+                    <td style="{{ $cell }}">
+                        @if ($print) <bdi>{{ Fmt::money($r['total']) }}</bdi> @else <a href="{{ $r['receipt_url'] }}" style="{{ $link }}"><bdi>{{ Fmt::money($r['total']) }}</bdi></a> @endif
+                    </td>
+                    <td style="{{ $cell }}"><bdi>{{ $r['debit'] ? Fmt::money($r['debit']) : '' }}</bdi></td>
+                    <td style="{{ $cell }}"><bdi>{{ $r['credit'] ? Fmt::money($r['credit']) : '' }}</bdi></td>
+                    <td style="{{ $cell }}"><bdi>{{ Fmt::money($r['balance']) }}</bdi></td>
+                </tr>
+            @empty
+                <tr><td style="{{ $cell }}" colspan="10">لا توجد حركات في هذه الفترة</td></tr>
+            @endforelse
+        </tbody>
+        <tfoot>
+            <tr>
+                <td style="{{ $cell }} border-top: 2px solid #000;" colspan="7"><strong>الإجمالي / رصيد آخر المدة</strong></td>
+                <td style="{{ $cell }} border-top: 2px solid #000;"><strong><bdi>{{ Fmt::money($ledger['debit']) }}</bdi></strong></td>
+                <td style="{{ $cell }} border-top: 2px solid #000;"><strong><bdi>{{ Fmt::money($ledger['credit']) }}</bdi></strong></td>
+                <td style="{{ $cell }} border-top: 2px solid #000;"><strong><bdi>{{ Fmt::money($ledger['closing']) }}</bdi></strong></td>
+            </tr>
+        </tfoot>
+    </table>
+
+    @unless ($print)
+        <p style="margin-top: 8px; font-size: 12px; color: #6E6E6E;">
+            يحسب الكشف الإيصالات غير الملغاة (المؤكدة والمسودة). الرصيد الافتتاحي للحساب يُضبط من شاشة «الأرصدة الافتتاحية لطرق الدفع».
+        </p>
+    @endunless
+</div>

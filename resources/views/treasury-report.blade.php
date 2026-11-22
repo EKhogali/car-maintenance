@@ -1,7 +1,8 @@
+<style>bdi { unicode-bidi: isolate; padding: 0 2px; }</style>
 {{-- تقرير الخزينة المطبوع: نفس الفلاتر والترتيب المطبقة في الشاشة --}}
 @php
     $cell = 'padding: 5px 6px; border: 1px solid #d6e6f3;';
-    $head = $cell . ' background:#1B2A6B; color:#fff; font-weight:bold;';
+    $head = $cell . ' font-weight:bold; border-bottom: 2px solid #000;';
     $statusLabels = \App\Models\Treasury::statusLabels();
 @endphp
 <div style="font-family: Arial, sans-serif; direction: rtl; color: #000; font-size: 12px; padding: 16px;" dir="rtl">
@@ -13,12 +14,12 @@
             <p style="margin:0;">مركز الصيانة فرع جنزور</p>
         </div>
         <div style="text-align:left; font-size:12px; line-height:1.7;">
-            <div>تاريخ الطباعة: <strong>{{ now()->format('d/m/Y H:i') }}</strong></div>
+            <div>تاريخ الطباعة: <strong>{{ now()->format(\App\Support\Fmt::DATETIME) }}</strong></div>
             <div>بواسطة: <strong>{{ auth()->user()?->name }}</strong></div>
         </div>
     </div>
 
-    <div style="text-align:center; background:#eef6fc; color:#1B2A6B; border-right:4px solid #3AA6D8; padding: 6px; font-weight: bold; font-size: 17px;">
+    <div style="text-align:center; color:#1B2A6B; border-right:4px solid #3AA6D8; padding: 6px; font-weight: bold; font-size: 17px;">
         تقرير الخزينة
     </div>
 
@@ -30,9 +31,9 @@
 
     <table style="width:100%; border-collapse:collapse; margin: 10px 0;">
         <tr>
-            <td style="{{ $cell }} background:#ecfdf5;"><strong>إجمالي القبض:</strong> {{ number_format($totals['income'], 2) }} د.ل ({{ $totals['income_count'] }} إيصال)</td>
-            <td style="{{ $cell }} background:#fff1f2;"><strong>إجمالي الصرف:</strong> {{ number_format($totals['expense'], 2) }} د.ل ({{ $totals['expense_count'] }} إيصال)</td>
-            <td style="{{ $cell }} background:#eef6fc;"><strong>الصافي:</strong> {{ number_format($totals['net'], 2) }} د.ل</td>
+            <td style="{{ $cell }}"><strong>إجمالي القبض:</strong> {{ number_format($totals['income'], 2) }} د.ل ({{ $totals['income_count'] }} إيصال)</td>
+            <td style="{{ $cell }}"><strong>إجمالي الصرف:</strong> {{ number_format($totals['expense'], 2) }} د.ل ({{ $totals['expense_count'] }} إيصال)</td>
+            <td style="{{ $cell }}"><strong>الصافي:</strong> {{ number_format($totals['net'], 2) }} د.ل</td>
         </tr>
     </table>
 
@@ -62,7 +63,6 @@
             <tr>
                 <th style="{{ $head }}">#</th>
                 <th style="{{ $head }}">رقم الإيصال</th>
-                <th style="{{ $head }}">الرقم اليدوي</th>
                 <th style="{{ $head }}">التاريخ</th>
                 <th style="{{ $head }}">النوع</th>
                 <th style="{{ $head }}">الحالة</th>
@@ -77,8 +77,7 @@
                 <tr style="page-break-inside: avoid;">
                     <td style="{{ $cell }}">{{ $i + 1 }}</td>
                     <td style="{{ $cell }}">{{ $row->id }}</td>
-                    <td style="{{ $cell }}">{{ $row->manual_receipt_no ?? '-' }}</td>
-                    <td style="{{ $cell }}">{{ $row->transaction_date ? \Carbon\Carbon::parse($row->transaction_date)->format('d/m/Y') : '-' }}</td>
+                    <td style="{{ $cell }}">{{ $row->transaction_date ? \App\Support\Fmt::date($row->transaction_date) : '-' }}</td>
                     <td style="{{ $cell }}">{{ $row->type === 'income' ? 'قبض' : 'صرف' }}</td>
                     <td style="{{ $cell }}">{{ $statusLabels[$row->status] ?? $row->status }}</td>
                     <td style="{{ $cell }}">{{ $row->account->name ?? '-' }}</td>
@@ -93,12 +92,12 @@
                     <td style="{{ $cell }}">{{ $row->type === 'expense' ? number_format($row->amount, 2) : '' }}</td>
                 </tr>
             @empty
-                <tr><td colspan="10" style="{{ $cell }} text-align:center;">لا توجد حركات مطابقة للفلاتر</td></tr>
+                <tr><td colspan="9" style="{{ $cell }} text-align:center;">لا توجد حركات مطابقة للفلاتر</td></tr>
             @endforelse
         </tbody>
         <tfoot>
             <tr>
-                <td colspan="8" style="{{ $cell }} text-align:left; font-weight:bold;">الإجمالي</td>
+                <td colspan="7" style="{{ $cell }} text-align:left; font-weight:bold;">الإجمالي</td>
                 <td style="{{ $cell }} font-weight:bold;">{{ number_format($totals['income'], 2) }}</td>
                 <td style="{{ $cell }} font-weight:bold;">{{ number_format($totals['expense'], 2) }}</td>
             </tr>

@@ -418,6 +418,13 @@ class MaintenanceRecordResource extends Resource
 
             Tables\Columns\TextColumn::make('mechanic.name')
                 ->label(__('maintenance.mechanic'))
+                ->url(fn(MaintenanceRecord $record) => $record->mechanic_id ? MechanicResource::getUrl('edit', ['record' => $record->mechanic_id]) : null)
+                ->toggleable(),
+
+            // الضغط على اسم الزبون يفتح بياناته
+            Tables\Columns\TextColumn::make('car.customer.name')
+                ->label('الزبون')
+                ->url(fn(MaintenanceRecord $record) => $record->car?->customer_id ? CustomerResource::getUrl('edit', ['record' => $record->car->customer_id]) : null)
                 ->toggleable(),
 
             Tables\Columns\TextColumn::make('service_date')
@@ -464,9 +471,13 @@ class MaintenanceRecordResource extends Resource
                 ->formatStateUsing(fn($state) => number_format($state, 2) . ' د.ل')
                 ->toggleable(isToggledHiddenByDefault: true),
 
+            // المتبقي على الزبون = المستحق − (الدفعة المقدمة + إيصالات القبض غير الملغاة)
             Tables\Columns\TextColumn::make('remained')
-                ->label('المتبقي')
-                ->toggleable(isToggledHiddenByDefault: true),
+                ->label('المتبقي على الزبون')
+                ->state(fn(MaintenanceRecord $record) => $record->remainingAmount())
+                ->formatStateUsing(fn($state) => number_format((float) $state, 2) . ' د.ل')
+                ->color(fn($state) => $state > 0 ? 'danger' : 'success')
+                ->weight('bold'),
 
             Tables\Columns\TextColumn::make('mechanic_pct')
                 ->label('نسبة الفني')

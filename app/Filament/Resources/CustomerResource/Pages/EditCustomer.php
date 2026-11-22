@@ -49,6 +49,15 @@ class EditCustomer extends EditRecord
                 ->outlined()
                 ->disabled(),
 
+            Actions\Action::make('remaining_total')
+                ->label('المتبقي على الزبون: ' . number_format($customer->remainingTotal(), 2) . ' د.ل')
+                ->icon('heroicon-o-scale')
+                ->color($customer->remainingTotal() > 0 ? 'danger' : 'success')
+                ->outlined()
+                ->url(MaintenanceRecordResource::getUrl('index', [
+                    'tableFilters' => ['customer' => ['customer_id' => $customer->id]],
+                ])),
+
             // زر "إضافة إيصال" أزيل من سجل الزبون: الإيصال يُضاف من داخل أمر الصيانة (فيرتبط به) أو من شاشة الإيصالات
 
             Actions\DeleteAction::make(),

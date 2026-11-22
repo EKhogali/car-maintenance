@@ -68,11 +68,21 @@ class MaintenanceRecordPartResource extends Resource
                 ->createOptionModalHeading('إضافة قطعة غيار جديدة')
                 ->required(),
 
+            // المورد الذي اشتُريت منه القطعة؛ يمكن اختيار مورد موجود أو إضافة مورد جديد على الطاير
+            Forms\Components\Select::make('supplier_id')
+                ->label('المورد')
+                ->relationship('supplier', 'name')
+                ->searchable()
+                ->preload()
+                ->createOptionForm(\App\Filament\Resources\SupplierResource::fields())
+                ->createOptionModalHeading('إضافة مورد جديد'),
+
             Forms\Components\TextInput::make('quantity')
                 ->label('الكمية')
                 ->numeric()
                 ->default(1)
                 ->minValue(1)
+                ->live(onBlur: true)
                 ->required(),
 
             Forms\Components\TextInput::make('cost_price')
@@ -101,6 +111,10 @@ class MaintenanceRecordPartResource extends Resource
                 ->prefix('د.ل')
                 ->disabled()
                 ->dehydrated(),
+
+            Forms\Components\Placeholder::make('line_total_preview')
+                ->label('إجمالي السطر للزبون (الكمية × السعر)')
+                ->content(fn(callable $get) => \App\Support\Fmt::money((float) ($get('quantity') ?: 0) * (float) ($get('unit_price') ?: 0)) . ' د.ل'),
         ];
     }
 

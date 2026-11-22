@@ -47,7 +47,8 @@ class TreasuryPolicy
      */
     public function delete(User $user, Treasury $treasury): bool
     {
-        return $user->can('delete_treasury') && $treasury->isEditable();
+        // منع حذف السجلات في كل النظام (الدفعة 6): لا يُحذف أي سجل حتى من المدير العام
+        return false;
     }
 
     /**
@@ -55,7 +56,8 @@ class TreasuryPolicy
      */
     public function deleteAny(User $user): bool
     {
-        return $user->can('delete_any_treasury');
+        // منع حذف السجلات في كل النظام (الدفعة 6): لا يُحذف أي سجل حتى من المدير العام
+        return false;
     }
 
     /**
@@ -63,7 +65,8 @@ class TreasuryPolicy
      */
     public function forceDelete(User $user, Treasury $treasury): bool
     {
-        return $user->can('force_delete_treasury');
+        // منع حذف السجلات في كل النظام (الدفعة 6): لا يُحذف أي سجل حتى من المدير العام
+        return false;
     }
 
     /**
@@ -71,7 +74,8 @@ class TreasuryPolicy
      */
     public function forceDeleteAny(User $user): bool
     {
-        return $user->can('force_delete_any_treasury');
+        // منع حذف السجلات في كل النظام (الدفعة 6): لا يُحذف أي سجل حتى من المدير العام
+        return false;
     }
 
     /**

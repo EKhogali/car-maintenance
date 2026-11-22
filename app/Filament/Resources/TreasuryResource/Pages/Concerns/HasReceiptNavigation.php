@@ -39,7 +39,20 @@ trait HasReceiptNavigation
                 ->visible(fn() => $this->getRecord()->isConfirmed())
                 ->onPrint(fn() => $this->getRecord()->markPrinted())
                 ->content(fn() => view('treasury-receipt', [
-                    'receipt' => $this->getRecord()->loadMissing(['account', 'maintenanceRecord.car.customer']),
+                    'receipt' => $this->getRecord()->loadMissing(['account', 'supplier', 'mechanic', 'maintenanceRecord.car.customer']),
+                    'copies' => 1,
+                ])),
+
+            TrackedPageHtml2MediaAction::make('print_receipt_2')
+                ->label('طباعة نسختين')
+                ->icon('heroicon-o-document-duplicate')
+                ->color('gray')
+                ->preview()
+                ->visible(fn() => $this->getRecord()->isConfirmed())
+                ->onPrint(fn() => $this->getRecord()->markPrinted())
+                ->content(fn() => view('treasury-receipt', [
+                    'receipt' => $this->getRecord()->loadMissing(['account', 'supplier', 'mechanic', 'maintenanceRecord.car.customer']),
+                    'copies' => 2,
                 ])),
 
             // المسودة: نفس الزر، ويعرض "تأكيد وطباعة" أو رسالة توضح من يستطيع التأكيد

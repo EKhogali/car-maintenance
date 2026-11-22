@@ -74,7 +74,7 @@ class UserResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('name')->label(__('users.name'))->sortable()->searchable(),
                 Tables\Columns\TextColumn::make('email')->label(__('users.email'))->sortable()->searchable(),
-                Tables\Columns\TextColumn::make('created_at')->label(__('users.created_at'))->dateTime('Y-m-d'),
+                Tables\Columns\TextColumn::make('created_at')->label(__('users.created_at'))->date(),
             ])
             ->filters([])
             ->actions([

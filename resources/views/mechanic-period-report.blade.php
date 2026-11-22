@@ -1,3 +1,4 @@
+<style>bdi { unicode-bidi: isolate; padding: 0 2px; }</style>
 
 @if($records->isEmpty())
     <p style="color:red;">لا توجد نتائج للفترة المحددة.</p>
@@ -28,7 +29,7 @@
         </div>
     </div>
 
-    <h3 style="text-align:center;background:#eef6fc;color:#1B2A6B;border-right:4px solid #3AA6D8;padding:6px;margin:0 0 15px;">
+    <h3 style="text-align:center;color:#1B2A6B;border-right:4px solid #3AA6D8;padding:6px;margin:0 0 15px;">
         تقرير أعمال الفني
     </h3>
 
@@ -46,7 +47,7 @@
     {{-- Table of records --}}
     <table style="width:100%;border-collapse:collapse;" border="1">
         <thead>
-            <tr style="background:#f4f9fd;">
+            <tr style="">
                 <th style="padding:5px;">رقم الأمر</th>
                 <th style="padding:5px;">التاريخ</th>
                 <th style="padding:5px;">السيارة / اللوحة</th>
@@ -63,7 +64,7 @@
                 @endphp
                 <tr>
                     <td style="padding:5px;">{{ $rec->id }}</td>
-                    <td style="padding:5px;">{{ $rec->service_date }}</td>
+                    <td style="padding:5px;">{{ \App\Support\Fmt::date($rec->service_date) }}</td>
                     <td style="padding:5px;">
                         {{ $rec->car->license_plate }}<br>
                         {{ $rec->car->make }} - {{ $rec->car->model }}
@@ -75,7 +76,7 @@
             @endforeach
         </tbody>
         <tfoot>
-            <tr style="background:#eee;font-weight:bold;">
+            <tr style="font-weight:bold;">
                 <td colspan="3" style="padding:6px;text-align:center;">الإجماليات</td>
                 <td style="padding:6px;">{{ number_format($totals['services'],2) }}</td>
                 <td style="padding:6px;">{{ number_format($totals['parts'],2) }}</td>
@@ -94,7 +95,7 @@
         <div>www.aqssat.ly</div>
         <div>cars@aqssat.ly</div>
         <div>الهـواتف: 0918043777 / 0928043777</div>
-        <div style="color:#888;">{{ now()->format('Y-m-d H:i:s') }}</div>
+        <div style="color:#888;">{{ now()->format(\App\Support\Fmt::DATETIME) }}</div>
     </div>
 
 </div>

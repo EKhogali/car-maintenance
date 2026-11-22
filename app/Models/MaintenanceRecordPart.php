@@ -12,6 +12,7 @@ class MaintenanceRecordPart extends Model
     protected $fillable = [
         'maintenance_record_id',
         'part_id',
+        'supplier_id',  // المورد الذي اشتُريت منه القطعة
         'part_name',
         'quantity',
         'cost_price',   // سعر التكلفة (فاتورة الشراء) - داخلي فقط، لا يظهر في المطبوعات
@@ -33,6 +34,11 @@ class MaintenanceRecordPart extends Model
     public function maintenanceRecord()
     {
         return $this->belongsTo(MaintenanceRecord::class);
+    }
+
+    public function supplier()
+    {
+        return $this->belongsTo(Supplier::class);
     }
 
     public function part()

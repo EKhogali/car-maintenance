@@ -1,3 +1,4 @@
+<style>bdi { unicode-bidi: isolate; padding: 0 2px; }</style>
 <div style="font-family: Arial, sans-serif; direction: rtl; color: #000; font-size: 14px; padding: 20px;">
 
 <!-- Header -->
@@ -32,7 +33,7 @@
 @endphp
 
 <!-- Breakdown -->
-<div style="background: #f0f0f0; padding: 8px; font-weight: bold;">تقرير مالي</div>
+<div style=" padding: 8px; font-weight: bold;">تقرير مالي</div>
 
 <!-- Maintenance Record Info -->
 <table style="width:100%; border-collapse:collapse; margin-bottom: 20px;">
@@ -40,7 +41,7 @@
         <td style="padding:6px;"><strong>رقم الصيانة:</strong></td>
         <td style="padding:6px;">{{ $record->id }}</td>
         <td style="padding:6px;"><strong>تاريخ الخدمة:</strong></td>
-        <td style="padding:6px;">{{ $record->service_date }}</td>
+        <td style="padding:6px;">{{ \App\Support\Fmt::date($record->service_date) }}</td>
     </tr>
     <tr>
         <td style="padding:6px;"><strong>الفني:</strong></td>
@@ -66,11 +67,11 @@
 
 
 <!-- Totals Summary -->
-<div style="background:#eef6fc; color:#1B2A6B; border-right:4px solid #3AA6D8; padding: 8px; margin-top: 20px; font-weight: bold;">الإجماليات</div>
+<div style=" color:#1B2A6B; border-right:4px solid #3AA6D8; padding: 8px; margin-top: 20px; font-weight: bold;">الإجماليات</div>
 
 
 <table style="width: 100%; border-collapse: collapse; margin-top: 10px;" border="1">
-    <thead style="background: #f4f9fd;">
+    <thead style="">
         <tr>
             <th style="padding: 6px;">الجهة</th>
             <th style="padding: 6px;">النسبة</th>
@@ -114,7 +115,7 @@
             <td style="padding: 6px;">{{ number_format($partsMarkup, 2) }}</td>
         </tr>
         {{-- حصة المسؤول الفني (المشرف) مخفية من المطبوعات فقط، وما زالت محسوبة ومحفوظة داخليا في supervisor_amount --}}
-        <tr style="font-weight: bold; background: #f5f5f5;">
+        <tr style="font-weight: bold;">
             <td style="padding: 6px;">حصة الشركة</td>
             <td style="padding: 6px;">باقي المبلغ</td>
             <td style="padding: 6px;">{{ number_format($companyShare, 2) }}</td>
@@ -127,7 +128,7 @@
     <div>الموقع الإلكتروني: www.aqssat.ly</div>
     <div>البريد الإلكتروني: aqssatcar@gmail.com</div>
     <div>الهـواتف: 0918043777 / 0928043777</div>
-    <div style="color: #888;">{{ now()->format('Y-m-d H:i:s') }}</div>
+    <div style="color: #888;">{{ now()->format(\App\Support\Fmt::DATETIME) }}</div>
 </div>
 
 </div>

@@ -30,5 +30,16 @@ class AppServiceProvider extends ServiceProvider
         \Filament\Forms\Components\Field::configureUsing(fn($c) => $c->translateLabel());
         \Filament\Tables\Columns\Column::configureUsing(fn($c) => $c->translateLabel());
         \Filament\Tables\Filters\BaseFilter::configureUsing(fn($c) => $c->translateLabel());
+
+        // صيغة التاريخ الموحدة yyyy/MM/dd في كل الجداول والحقول والعروض (والمطبوعات عبر App\Support\Fmt)
+        \Filament\Tables\Table::$defaultDateDisplayFormat = \App\Support\Fmt::DATE;
+        \Filament\Tables\Table::$defaultDateTimeDisplayFormat = \App\Support\Fmt::DATETIME;
+        \Filament\Infolists\Infolist::$defaultDateDisplayFormat = \App\Support\Fmt::DATE;
+        \Filament\Infolists\Infolist::$defaultDateTimeDisplayFormat = \App\Support\Fmt::DATETIME;
+        \Filament\Forms\Components\DateTimePicker::$defaultDateDisplayFormat = \App\Support\Fmt::DATE;
+        \Filament\Forms\Components\DateTimePicker::$defaultDateTimeDisplayFormat = \App\Support\Fmt::DATETIME;
+        \Filament\Forms\Components\DateTimePicker::$defaultDateTimeWithSecondsDisplayFormat = \App\Support\Fmt::DATETIME . ':s';
+        // منتقي التاريخ غير الأصلي يعرض الصيغة الموحدة (منتقي المتصفح يتبع لغة الجهاز)
+        \Filament\Forms\Components\DateTimePicker::configureUsing(fn($c) => $c->native(false));
     }
 }

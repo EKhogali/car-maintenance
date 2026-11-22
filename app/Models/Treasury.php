@@ -26,6 +26,9 @@ class Treasury extends Model
     protected $fillable = [
         'account_id',
         'maintenance_record_id',
+        'supplier_id',
+        'mechanic_id',
+        'purpose',
         'amount',
         'cash_amount',
         'transfer_amount',
@@ -63,6 +66,16 @@ class Treasury extends Model
     public function maintenanceRecord()
     {
         return $this->belongsTo(MaintenanceRecord::class);
+    }
+
+    public function supplier()
+    {
+        return $this->belongsTo(Supplier::class);
+    }
+
+    public function mechanic()
+    {
+        return $this->belongsTo(Mechanic::class);
     }
 
     public function creator()
@@ -151,6 +164,13 @@ class Treasury extends Model
 
         static::updating(function ($treasury) {
             $treasury->updated_by = auth()->id();
+        });
+
+        // تأكيد إيصال قبض قد يغطي نصيب الفني، فيُثبت استحقاقه
+        static::saved(function ($treasury) {
+            if ($treasury->type === 'income' && $treasury->maintenance_record_id && $treasury->maintenanceRecord) {
+                MechanicAccrual::syncFor($treasury->maintenanceRecord);
+            }
         });
     }
 }

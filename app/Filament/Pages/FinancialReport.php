@@ -61,9 +61,7 @@ class FinancialReport extends Page implements HasTable
             ->query(Treasury::query()->with(['account', 'maintenanceRecord.car.customer', 'creator', 'tags']))
             ->columns([
                 Tables\Columns\TextColumn::make('id')->label('رقم الإيصال')->sortable()->searchable(),
-                Tables\Columns\TextColumn::make('manual_receipt_no')->label('الرقم اليدوي')->placeholder('-')->searchable()
-                    ->toggleable(),
-                Tables\Columns\TextColumn::make('transaction_date')->label('التاريخ')->date('d/m/Y')->sortable(),
+                Tables\Columns\TextColumn::make('transaction_date')->label('التاريخ')->date()->sortable(),
                 Tables\Columns\TextColumn::make('type')->label('النوع')->badge()
                     ->formatStateUsing(fn($state) => $state === 'income' ? 'قبض' : 'صرف')
                     ->color(fn($state) => $state === 'income' ? 'success' : 'danger'),
@@ -148,8 +146,8 @@ class FinancialReport extends Page implements HasTable
 
     public static function periodLabel(array $data): ?string
     {
-        $from = filled($data['from'] ?? null) ? Carbon::parse($data['from'])->format('d/m/Y') : null;
-        $to = filled($data['to'] ?? null) ? Carbon::parse($data['to'])->format('d/m/Y') : null;
+        $from = filled($data['from'] ?? null) ? Carbon::parse($data['from'])->format(\App\Support\Fmt::DATE) : null;
+        $to = filled($data['to'] ?? null) ? Carbon::parse($data['to'])->format(\App\Support\Fmt::DATE) : null;
 
         return match (true) {
             $from && $to => "الفترة: من {$from} إلى {$to}",

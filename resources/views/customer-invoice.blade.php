@@ -1,3 +1,4 @@
+<style>bdi { unicode-bidi: isolate; padding: 0 2px; }</style>
 <div style="font-family: Arial, sans-serif; direction: rtl; color: #000; font-size: 14px; padding: 20px;" dir="rtl">
 
     <!-- Header -->
@@ -10,7 +11,7 @@
     </div>
 
     <!-- Title -->
-    <div style="background:#eef6fc; color:#1B2A6B; border-right:4px solid #3AA6D8; padding: 6px; font-weight: bold;">فاتورة صيانة</div>
+    <div style=" color:#1B2A6B; border-right:4px solid #3AA6D8; padding: 6px; font-weight: bold;">فاتورة صيانة</div>
 
     <!-- Customer & Car Info -->
     <table style="width: 100%; border-collapse: collapse; margin-top: 10px;">
@@ -27,23 +28,23 @@
             <!-- <td style="padding: 5px;">{{ $record->car->make }} - {{ $record->car->model }} -  <br> {{ $record->car->license_plate }}</td> -->
             <td style="padding: 5px;">
                 {{ $record->car->make }} - {{ $record->car->model }} - {{ $record->car->vin }}<br>
-                رقم اللوحة: {{ $record->car->license_plate }}<br>
-                قراءة العداد: {{ $record->odometer_reading }}
+                رقم اللوحة: <bdi>{{ $record->car->license_plate }}</bdi><br>
+                قراءة العداد: <bdi>{{ $record->odometer_reading }}</bdi>
             </td>
 
         </tr>
         <tr>
             <td style="padding: 5px;"><strong>تاريخ الخدمة:</strong></td>
-            <td style="padding: 5px;">{{ $record->service_date }}</td>
+            <td style="padding: 5px;">{{ \App\Support\Fmt::date($record->service_date) }}</td>
         </tr>
     </table>
 
     <!-- Services Table -->
-    <div style="background:#eef6fc; color:#1B2A6B; border-right:4px solid #3AA6D8; padding: 6px; font-weight: bold; margin-top: 20px;">الخدمات المقدمة
+    <div style=" color:#1B2A6B; border-right:4px solid #3AA6D8; padding: 6px; font-weight: bold; margin-top: 20px;">الخدمات المقدمة
     </div>
     <table style="width: 100%; border-collapse: collapse;" border="1">
         <thead>
-            <tr style="background: #f4f9fd;">
+            <tr style="">
                 <th style="padding: 6px;">الخدمة</th>
                 <!-- <th style="padding: 6px;">السعر</th> -->
             </tr>
@@ -61,11 +62,11 @@
     </table>
 
     <!-- Parts Table (With Price and Subtotal) -->
-    <div style="background:#eef6fc; color:#1B2A6B; border-right:4px solid #3AA6D8; padding: 6px; font-weight: bold; margin-top: 20px;">القطع المستخدمة
+    <div style=" color:#1B2A6B; border-right:4px solid #3AA6D8; padding: 6px; font-weight: bold; margin-top: 20px;">القطع المستخدمة
     </div>
     <table style="width: 100%; border-collapse: collapse;" border="1">
         <thead>
-            <tr style="background: #f4f9fd;">
+            <tr style="">
                 <th style="padding: 6px; text-align: center; vertical-align: middle;">القطعة</th>
                 <th style="padding: 6px; text-align: center; vertical-align: middle;">الكمية</th>
                 <th style="padding: 6px; text-align: center; vertical-align: middle;">سعر الوحدة</th>
@@ -93,7 +94,7 @@
 
 
     <!-- Totals -->
-    <div style="background: #f0f0f0; padding: 6px; font-weight: bold; margin-top: 20px;">الإجمالي</div>
+    <div style=" padding: 6px; font-weight: bold; margin-top: 20px;">الإجمالي</div>
     <table style="width: 100%; border-collapse: collapse; margin-bottom: 30px;">
 
 
@@ -114,8 +115,8 @@
             <td style="padding: 5px;">{{ number_format($record->discount, 2) }} د.ل</td>
         </tr>
         <tr>
-            <td style="padding: 5px; background:#eef6fc; color:#1B2A6B; font-weight:bold;"><strong>الإجمالي بعد الخصم:</strong></td>
-            <td style="padding: 5px; background:#eef6fc; color:#1B2A6B; font-weight:bold;">
+            <td style="padding: 5px; color:#1B2A6B; font-weight:bold;"><strong>الإجمالي بعد الخصم:</strong></td>
+            <td style="padding: 5px; color:#1B2A6B; font-weight:bold;">
                 {{ number_format(($serviceTotal + $partsTotal) - $record->discount, 2) }} د.ل</td>
         </tr>
         @if($record->advance_payment > 0)
@@ -124,10 +125,21 @@
                 <td style="padding: 5px;">{{ number_format($record->advance_payment, 2) }} د.ل</td>
             </tr>
         @endif
+        @php
+            // المدفوع بإيصالات القبض المرتبطة بالأمر (غير الملغاة)، ثم المتبقي على الزبون = المستحق − الدفعة المقدمة − الإيصالات
+            $receiptsPaid = round($record->paidAmount() - (float) $record->advance_payment, 2);
+            $remaining = round(($serviceTotal + $partsTotal) - $record->discount - $record->paidAmount(), 2);
+        @endphp
+        @if($receiptsPaid > 0)
+            <tr>
+                <td style="padding: 5px;"><strong>المدفوع بإيصالات قبض:</strong></td>
+                <td style="padding: 5px;"><bdi>{{ number_format($receiptsPaid, 2) }}</bdi> د.ل</td>
+            </tr>
+        @endif
         <tr>
-            <td style="padding: 5px; background:#e3eef8; color:#1B2A6B; font-weight:bold;"><strong>المبلغ المتبقي:</strong></td>
-            <td style="padding: 5px; background:#e3eef8; color:#1B2A6B; font-weight:bold;">
-                {{ number_format(($serviceTotal + $partsTotal) - $record->discount - $record->advance_payment, 2) }} د.ل
+            <td style="padding: 5px; font-weight:bold; border-top: 1.5px solid #000;"><strong>المتبقي على الزبون:</strong></td>
+            <td style="padding: 5px; font-weight:bold; border-top: 1.5px solid #000;">
+                <bdi>{{ number_format($remaining, 2) }}</bdi> د.ل
             </td>
         </tr>
 
@@ -148,7 +160,7 @@
         <div>الموقع الإلكتروني: www.aqssat.ly</div>
         <div>البريد الإلكتروني: cars@aqssat.ly</div>
         <div>الهـواتف: 0918043777 / 0928043777</div>
-        <div style="color: #888;">{{ now()->format('Y-m-d H:i:s') }}</div>
+        <div style="color: #888;">{{ now()->format(\App\Support\Fmt::DATETIME) }}</div>
     </div>
 
 
