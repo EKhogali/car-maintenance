@@ -60,6 +60,7 @@ class UserResource extends Resource
             Forms\Components\Select::make('roles')
                 ->label(__('users.roles'))
                 ->relationship('roles', 'name')
+                ->getOptionLabelFromRecordUsing(fn($record) => RoleResource::roleLabel($record->name))
                 ->multiple()
                 ->preload()
                 ->searchable()

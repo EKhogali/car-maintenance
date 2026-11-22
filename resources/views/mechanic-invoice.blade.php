@@ -13,16 +13,16 @@
 <div style="font-family: Arial, sans-serif; direction: rtl; color:#000; font-size:14px; padding:20px;">
 
     {{-- Header --}}
-    <div style="display:flex; align-items:center; border-bottom:2px solid #3e2f92; padding-bottom:10px; margin-bottom:20px;">
-        <img src="{{ asset('storage/logo.jpg') }}" alt="logo" style="width:90px; height:auto; margin-left:25px;"> {{-- ✅ Maximized --}}
+    <div style="display:flex; align-items:center; border-bottom:2px solid #1B2A6B; padding-bottom:10px; margin-bottom:20px;">
+        <img src="{{ asset('images/logo-cropped.png') }}" alt="logo" style="width:90px; height:auto; margin-left:25px;"> {{-- ✅ Maximized --}}
         <div>
-            <h2 style="margin:0; color:#3e2f92;">شركة أقساط لبيع السيارات</h2>
+            <h2 style="margin:0; color:#1B2A6B;">شركة أقساط لبيع السيارات</h2>
             <p style="margin:0;">مركز الصيانة فرع جنزور</p>
         </div>
     </div>
 
     {{-- Title --}}
-    <h3 style="text-align:center; margin:0 0 15px; background:#f6efe2; color:#3e2f92; border-right:4px solid #c9a15d; padding:6px;">فاتورة فني الصيانة</h3>
+    <h3 style="text-align:center; margin:0 0 15px; background:#eef6fc; color:#1B2A6B; border-right:4px solid #3AA6D8; padding:6px;">فاتورة فني الصيانة</h3>
 
     {{-- Basic Info --}}
     <table style="width:100%; border-collapse:collapse; margin-bottom:15px;">
@@ -41,10 +41,10 @@
     </table>
 
     {{-- Services --}}
-    <div style="background:#f6efe2; color:#3e2f92; border-right:4px solid #c9a15d; padding:6px; font-weight:bold;">الخدمات المنفذة</div>
+    <div style="background:#eef6fc; color:#1B2A6B; border-right:4px solid #3AA6D8; padding:6px; font-weight:bold;">الخدمات المنفذة</div>
     <table style="width:100%; border-collapse:collapse;" border="1">
         <thead>
-            <tr style="background:#faf5ea;">
+            <tr style="background:#f4f9fd;">
                 <th style="padding:6px;">الخدمة</th>
                 <th style="padding:6px;">السعر</th>
             </tr>
@@ -83,7 +83,7 @@
     </table>
 
     {{-- Footer --}}
-    <div style="border-top:1px solid #ccc; margin-top:35px; padding-top:10px; font-size:13px; color:#3e2f92; text-align:center; line-height:1.7;">
+    <div style="border-top:1px solid #ccc; margin-top:35px; padding-top:10px; font-size:13px; color:#1B2A6B; text-align:center; line-height:1.7;">
         <div>www.aqssat.ly</div>
         <div>cars@aqssat.ly</div>
         <div>الهـواتف: 0918043777 / 0928043777</div>

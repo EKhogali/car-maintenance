@@ -13,7 +13,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use App\Filament\Resources\CarResource\RelationManagers\MaintenanceRecordRelationManager;
-use Torgodly\Html2Media\Tables\Actions\Html2MediaAction;
+use App\Filament\Actions\PrintAction as Html2MediaAction;
 use Illuminate\Validation\Rule;
 
 
@@ -155,7 +155,6 @@ class CarResource extends Resource
             Tables\Actions\DeleteAction::make(),
         Html2MediaAction::make('print_receive_form')
             ->label('طباعة استمارة الاستلام')
-    ->modal(false)
             ->icon('heroicon-o-printer')
             ->preview() // ✅ This works now
             ->content(fn ($record) => view('car-receive-form', ['car' => $record])),

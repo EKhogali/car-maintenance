@@ -2,151 +2,215 @@
 
 namespace App\Filament\Pages;
 
-use App\Models\Account;
-use App\Models\Tag;
+use App\Filament\Actions\PagePrintAction;
 use App\Models\Treasury;
-use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\MultiSelect;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Concerns\InteractsWithForms;
+use App\Models\User;
+use Filament\Forms;
 use Filament\Pages\Page;
-use Illuminate\Contracts\View\View;
+use Filament\Tables;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
-use Torgodly\Html2Media\Actions\Html2MediaAction;
 
-class FinancialReport extends Page
+/**
+ * تقرير الخزينة: كل إيصالات القبض والصرف مع فلاتر (الفترة، النوع، الحالة، الحساب، طريقة الدفع،
+ * المستخدم، الارتباط بأمر صيانة، الوسوم)، وإجماليات القبض والصرف والصافي، وطباعة التقرير بنفس الفلاتر.
+ * (حلت محل صفحة "التقرير المالي" القديمة التي كانت معطلة؛ الرابط admin/financial-report نفسه.)
+ */
+class FinancialReport extends Page implements HasTable
 {
-    use InteractsWithForms;
+    use InteractsWithTable;
 
     protected static string $view = 'filament.pages.financial-report';
 
-    protected static ?string $navigationGroup = 'Reports';
     protected static ?string $navigationIcon = 'heroicon-o-chart-pie';
-    protected static ?string $navigationLabel = 'report.financial.navigation';
 
-    // Filter state (Livewire)
-    public $from;
-    public $to;
-    public $account;
-    public $type;
-    public $tags = [];
+    protected static ?int $navigationSort = 10;
 
-    protected function getFormSchema(): array
+    protected static ?string $title = 'تقرير الخزينة';
+
+    public static function getNavigationGroup(): ?string
     {
+        return __('Treasury Management');
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return 'تقرير الخزينة';
+    }
+
+    /** التقرير يعرض كل حركات الخزينة، فيظهر فقط لمن يملك صلاحية عرض الخزينة */
+    public static function canAccess(): bool
+    {
+        return (bool) auth()->user()?->can('view_any_treasury');
+    }
+
+    public function table(Table $table): Table
+    {
+        $splitColumns = [];
+        foreach (Treasury::PAYMENT_SPLIT as $field => $label) {
+            $splitColumns[] = Tables\Columns\TextColumn::make($field)
+                ->label($label)
+                ->numeric(2)
+                ->toggleable(isToggledHiddenByDefault: true);
+        }
+
+        return $table
+            ->query(Treasury::query()->with(['account', 'maintenanceRecord.car.customer', 'creator', 'tags']))
+            ->columns([
+                Tables\Columns\TextColumn::make('id')->label('رقم الإيصال')->sortable()->searchable(),
+                Tables\Columns\TextColumn::make('manual_receipt_no')->label('الرقم اليدوي')->placeholder('-')->searchable()
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('transaction_date')->label('التاريخ')->date('d/m/Y')->sortable(),
+                Tables\Columns\TextColumn::make('type')->label('النوع')->badge()
+                    ->formatStateUsing(fn($state) => $state === 'income' ? 'قبض' : 'صرف')
+                    ->color(fn($state) => $state === 'income' ? 'success' : 'danger'),
+                Tables\Columns\TextColumn::make('status')->label('الحالة')->badge()
+                    ->formatStateUsing(fn($state) => Treasury::statusLabels()[$state] ?? $state)
+                    ->color(fn($state) => match ($state) {
+                        Treasury::STATUS_CONFIRMED => 'success',
+                        Treasury::STATUS_CANCELLED => 'danger',
+                        default => 'gray',
+                    }),
+                Tables\Columns\TextColumn::make('account.name')->label('الحساب')->searchable(),
+                Tables\Columns\TextColumn::make('maintenance_record_id')->label('أمر الصيانة / الزبون')
+                    ->formatStateUsing(fn($state, Treasury $record) => '#' . $state . ' — ' . ($record->maintenanceRecord?->car?->customer?->name ?? '-'))
+                    ->placeholder('-')
+                    ->wrap(),
+                Tables\Columns\TextColumn::make('amount')->label('المبلغ')->numeric(2)->sortable(),
+                ...$splitColumns,
+                Tables\Columns\TextColumn::make('creator.name')->label('أنشأه')->toggleable(),
+                Tables\Columns\TextColumn::make('note')->label('ملاحظات')->limit(40)->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->filters([
+                Tables\Filters\Filter::make('period')
+                    ->form([
+                        Forms\Components\DatePicker::make('from')->label('من تاريخ')->default(now()->startOfMonth()),
+                        Forms\Components\DatePicker::make('to')->label('إلى تاريخ')->default(now()),
+                    ])
+                    ->columns(2)
+                    ->query(fn(Builder $query, array $data) => $query
+                        ->when($data['from'] ?? null, fn($q, $d) => $q->whereDate('transaction_date', '>=', $d))
+                        ->when($data['to'] ?? null, fn($q, $d) => $q->whereDate('transaction_date', '<=', $d)))
+                    ->indicateUsing(fn(array $data) => static::periodLabel($data)),
+
+                Tables\Filters\SelectFilter::make('type')
+                    ->label('النوع')
+                    ->options(['income' => 'قبض', 'expense' => 'صرف']),
+
+                // الافتراضي: كل شيء عدا الملغي (مثل باقي التقارير)
+                Tables\Filters\SelectFilter::make('status')
+                    ->label('الحالة')
+                    ->multiple()
+                    ->options(Treasury::statusLabels())
+                    ->default([Treasury::STATUS_DRAFT, Treasury::STATUS_CONFIRMED]),
+
+                Tables\Filters\SelectFilter::make('account_id')
+                    ->label('الحساب')
+                    ->relationship('account', 'name')
+                    ->multiple()
+                    ->preload(),
+
+                Tables\Filters\SelectFilter::make('payment_method')
+                    ->label('طريقة الدفع')
+                    ->options(Treasury::PAYMENT_SPLIT)
+                    ->query(fn(Builder $query, array $data) => $query->when(
+                        $data['value'] ?? null,
+                        fn($q, $field) => array_key_exists($field, Treasury::PAYMENT_SPLIT) ? $q->where($field, '>', 0) : $q
+                    )),
+
+                Tables\Filters\SelectFilter::make('created_by')
+                    ->label('المستخدم (أنشأ الإيصال)')
+                    ->options(fn() => User::query()->orderBy('name')->pluck('name', 'id')->all()),
+
+                Tables\Filters\TernaryFilter::make('linked_order')
+                    ->label('مرتبط بأمر صيانة')
+                    ->trueLabel('المرتبط بأمر صيانة')
+                    ->falseLabel('غير المرتبط')
+                    ->queries(
+                        true: fn(Builder $q) => $q->whereNotNull('maintenance_record_id'),
+                        false: fn(Builder $q) => $q->whereNull('maintenance_record_id'),
+                    ),
+
+                Tables\Filters\SelectFilter::make('tags')
+                    ->label('الوسوم')
+                    ->relationship('tags', 'name')
+                    ->multiple()
+                    ->preload(),
+            ])
+            ->filtersLayout(Tables\Enums\FiltersLayout::AboveContentCollapsible)
+            ->filtersFormColumns(4)
+            ->defaultSort('transaction_date', 'desc')
+            ->paginated([25, 50, 100]);
+    }
+
+    public static function periodLabel(array $data): ?string
+    {
+        $from = filled($data['from'] ?? null) ? Carbon::parse($data['from'])->format('d/m/Y') : null;
+        $to = filled($data['to'] ?? null) ? Carbon::parse($data['to'])->format('d/m/Y') : null;
+
+        return match (true) {
+            $from && $to => "الفترة: من {$from} إلى {$to}",
+            (bool) $from => "من {$from}",
+            (bool) $to => "حتى {$to}",
+            default => null,
+        };
+    }
+
+    /** إجماليات كل الصفوف المطابقة للفلاتر والبحث (وليس الصفحة الحالية فقط) */
+    public function getTotals(): array
+    {
+        $base = $this->getFilteredTableQuery()->reorder();
+
+        $sum = fn(string $type, string $column) => (float) (clone $base)->where('type', $type)->sum($column);
+
+        $split = [];
+        foreach (Treasury::PAYMENT_SPLIT as $field => $label) {
+            $split[$label] = ['income' => $sum('income', $field), 'expense' => $sum('expense', $field)];
+        }
+
+        $income = $sum('income', 'amount');
+        $expense = $sum('expense', 'amount');
+
         return [
-            DatePicker::make('from')->label(__('report.from'))->required(),
-            DatePicker::make('to')->label(__('report.to'))->required(),
-
-            Select::make('account')
-                ->label(__('report.account'))
-                ->options(fn() => Account::query()->orderBy('name')->pluck('name', 'id')->toArray())
-                ->searchable()
-                ->nullable(),
-
-            Select::make('type')
-                ->label(__('report.type'))
-                ->options([
-                    'income' => __('report.income'),
-                    'expense' => __('report.expense'),
-                ])
-                ->nullable(),
-
-            // On a Page (no model), use options() not relationship()
-            MultiSelect::make('tags')
-                ->label(__('report.tags'))
-                ->options(fn() => Tag::query()->orderBy('name')->pluck('name', 'id')->toArray())
-                ->searchable(),
+            'income' => $income,
+            'expense' => $expense,
+            'net' => $income - $expense,
+            'income_count' => (clone $base)->where('type', 'income')->count(),
+            'expense_count' => (clone $base)->where('type', 'expense')->count(),
+            'split' => $split,
         ];
     }
 
-    public function mount(): void
+    /** وصف الفلاتر المطبقة بالعربية، يظهر في رأس التقرير المطبوع */
+    public function getFiltersDescription(): array
     {
-        $this->form->fill([
-            'from' => now()->startOfMonth(),
-            'to' => now()->endOfMonth(),
-        ]);
+        return collect($this->getTable()->getFilters())
+            ->flatMap(fn($filter) => $filter->getIndicators())
+            ->map(fn($indicator) => $indicator instanceof Tables\Filters\Indicator ? $indicator->getLabel() : (string) $indicator)
+            ->filter()
+            ->values()
+            ->all();
     }
 
-    /** Submit handler to avoid calling render() recursively */
-    public function filter(): void
-    {
-        // no-op; Livewire re-renders with updated state
-    }
-
-    /** Build the base query once so we can clone for sums/pagination */
-    protected function baseQuery(): Builder
-    {
-        $from = $this->from ? Carbon::parse($this->from)->toDateString() : null;
-        $to = $this->to ? Carbon::parse($this->to)->toDateString() : null;
-
-        return Treasury::query()
-            ->select(['id', 'transaction_date', 'account_id', 'type', 'amount'])
-            ->effective() // الإيصالات الملغاة لا تدخل التقارير
-            ->when($from, fn($q) => $q->whereDate('transaction_date', '>=', $from))
-            ->when($to, fn($q) => $q->whereDate('transaction_date', '<=', $to))
-            ->when($this->account, fn($q) => $q->where('account_id', $this->account))
-            ->when($this->type, fn($q) => $q->where('type', $this->type))
-            ->when($this->tags && is_array($this->tags), function ($q) {
-                $q->whereHas('tags', fn($q2) => $q2->whereIn('tags.id', $this->tags));
-            });
-    }
-
-    /** Paged rows for the table */
-    protected function pagedTransactions()
-    {
-        return $this->baseQuery()
-            ->with(['account', 'tags'])
-            ->orderByDesc('transaction_date')
-            ->get();
-    }
-
-    public function render(): View
-    {
-        // DB-side sums over the filtered set (fast + memory-safe)
-        $base = $this->baseQuery();
-
-        $totalIncome = (clone $base)->where('type', 'income')->sum('amount');
-        $totalExpense = (clone $base)->where('type', 'expense')->sum('amount');
-        $net = $totalIncome - $totalExpense;
-
-        $transactions = $this->transactions();
-        
-
-        return view(static::$view, compact('transactions', 'totalIncome', 'totalExpense', 'net'));
-    }
-
-    /** Header actions (Filament renders the button automatically) */
     protected function getHeaderActions(): array
     {
         return [
-            Html2MediaAction::make('export')
-                ->label(__('report.export'))
-                ->content(function () {
-                    // Use ALL filtered rows (no pagination) for the export
-                    $base = $this->baseQuery()->with(['account', 'tags'])->orderBy('transaction_date');
-                    $transactions = $base->get();
-
-                    $totalIncome = (clone $this->baseQuery())->where('type', 'income')->sum('amount');
-                    $totalExpense = (clone $this->baseQuery())->where('type', 'expense')->sum('amount');
-                    $net = $totalIncome - $totalExpense;
-
-                    return view('financial-report', [
-                        'transactions' => $transactions,
-                        'totalIncome' => $totalIncome,
-                        'totalExpense' => $totalExpense,
-                        'net' => $net,
-                        'from' => $this->from ? Carbon::parse($this->from) : null,
-                        'to' => $this->to ? Carbon::parse($this->to) : null,
-                    ]);
-                })
+            PagePrintAction::make('print_report')
+                ->label('طباعة التقرير')
+                ->icon('heroicon-o-printer')
+                ->color('primary')
+                ->elementId('treasury-report')
+                ->orientation('landscape')
+                ->filename(fn() => 'treasury_report_' . now()->format('Ymd_His'))
                 ->savePdf()
-                ->filename(fn(): string => sprintf(
-                    'financial_report_%s_%s',
-                    $this->from ? Carbon::parse($this->from)->format('Ymd') : 'no-from',
-                    $this->to ? Carbon::parse($this->to)->format('Ymd') : 'no-to',
-                ))
-            ,
+                ->content(fn() => view('treasury-report', [
+                    'rows' => $this->getFilteredSortedTableQuery()->get(),
+                    'totals' => $this->getTotals(),
+                    'filters' => $this->getFiltersDescription(),
+                ])),
         ];
     }
 }

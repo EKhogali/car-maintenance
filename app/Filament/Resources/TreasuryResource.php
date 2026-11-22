@@ -33,8 +33,55 @@ class TreasuryResource extends Resource implements HasShieldPermissions
         return [
             'view', 'view_any', 'create', 'update', 'restore', 'restore_any', 'replicate',
             'reorder', 'delete', 'delete_any', 'force_delete', 'force_delete_any',
-            'confirm', 'cancel',
+            'confirm', 'cancel', 'change_date',
         ];
+    }
+
+    /** تعديل تاريخ الإيصال مسموح فقط لمن يملك صلاحية change_date_treasury؛ غيره يأخذ تاريخ اليوم تلقائيا */
+    public static function canChangeDate(): bool
+    {
+        return (bool) auth()->user()?->can('change_date_treasury');
+    }
+
+    /**
+     * زر "طباعة الإيصال" للمسودة: يظهر في نفس مكان زر الطباعة حتى لا يبحث عنه المستخدم.
+     * - من يملك صلاحية التأكيد: يرى "تأكيد وطباعة" فيُؤكَّد الإيصال ثم تُفتح نافذة الطباعة مباشرة.
+     * - غيره: رسالة واضحة بأن الإيصال يحتاج تأكيدا من صاحب الصلاحية قبل الطباعة.
+     * يعمل مع أزرار الجدول وأزرار رأس صفحة الإيصال (الاثنان يمرران الإيصال باسم $record).
+     */
+    public static function configureDraftPrintAction($action): mixed
+    {
+        return $action
+            ->label('طباعة الإيصال')
+            ->icon('heroicon-o-printer')
+            ->color('gray')
+            ->visible(fn(?Treasury $record) => $record?->status === Treasury::STATUS_DRAFT)
+            ->modalIcon('heroicon-o-printer')
+            ->modalHeading('الإيصال ما زال مسودة')
+            ->modalDescription(fn(?Treasury $record) => Gate::allows('confirm', $record)
+                ? 'لا يُطبع الإيصال قبل تأكيده. اضغط "تأكيد وطباعة" لتأكيده وفتح نافذة الطباعة مباشرة. بعد التأكيد لا يمكن تعديل الإيصال أو حذفه.'
+                : 'لا يُطبع الإيصال قبل تأكيده، وحسابك لا يملك صلاحية التأكيد. اطلب من صاحب صلاحية "تأكيد الإيصال" تأكيده ثم اطبعه.')
+            ->modalWidth('md')
+            ->modalSubmitActionLabel('تأكيد وطباعة')
+            ->modalSubmitAction(fn($action, ?Treasury $record) => Gate::allows('confirm', $record) ? $action->color('success') : false)
+            ->modalCancelActionLabel('إغلاق')
+            ->action(function (Treasury $record, $livewire) {
+                abort_unless(Gate::allows('confirm', $record), 403);
+                $record->confirm();
+                Notification::make()->title('تم تأكيد الإيصال')->success()->send();
+
+                // صفحة العرض تفتح نافذة الطباعة تلقائيا عند ?print=1
+                $livewire->redirect(static::getUrl('view', ['record' => $record, 'print' => 1]));
+            });
+    }
+
+    /**
+     * هل يظهر حقل "أمر الصيانة" في النموذج؟ في إيصال القبض لا يظهر:
+     * الإيصال المضاف من داخل أمر الصيانة يرتبط به تلقائيا، والمضاف من شاشة الإيصالات لا يرتبط بأمر.
+     */
+    public static function showsMaintenanceRecordField(): bool
+    {
+        return static::receiptType() !== 'income';
     }
 
     public static function getEloquentQuery(): Builder
@@ -125,11 +172,16 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                         ->validationMessages(['unique' => 'رقم الإيصال اليدوي مستخدم من قبل في إيصال آخر.'])
                         ->dehydrateStateUsing(fn($state) => filled($state) ? trim($state) : null),
 
-                    // التاريخ يُكتب كتابة (يوم/شهر/سنة) بدل اختياره من التقويم، ويُحفظ في القاعدة بصيغة Y-m-d كما كان
+                    // التاريخ يُكتب كتابة (يوم/شهر/سنة) بدل اختياره من التقويم، ويُحفظ في القاعدة بصيغة Y-m-d كما كان.
+                    // يُملأ تلقائيا بتاريخ اليوم، وللقراءة فقط إلا لمن يملك صلاحية "تعديل تاريخ الإيصال"
+                    // (والصفحات تفرض ذلك عند الحفظ أيضا، انظر CreateTreasury وEditTreasury)
                     Forms\Components\TextInput::make('transaction_date')
                         ->label('تاريخ المعاملة')
                         ->placeholder('يوم/شهر/سنة  مثال: 21/11/2026')
                         ->mask('99/99/9999')
+                        ->default(fn() => now()->format('d/m/Y'))
+                        ->readOnly(fn() => !static::canChangeDate())
+                        ->helperText(fn() => static::canChangeDate() ? null : 'يُسجَّل تاريخ اليوم تلقائيا')
                         ->required()
                         ->rule('date_format:d/m/Y')
                         ->validationMessages(['date_format' => 'اكتب التاريخ بالصيغة يوم/شهر/سنة، مثل 21/11/2026'])
@@ -164,8 +216,22 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                         ->preload()
                         ->required(),
 
+                    // إيصال القبض: رقم الأمر لا يظهر كحقل؛ يُؤخذ من الرابط عند الإضافة من داخل أمر الصيانة
+                    Forms\Components\Hidden::make('maintenance_record_id')
+                        ->default(fn() => request()->query('maintenance_record_id'))
+                        ->visible(fn() => !static::showsMaintenanceRecordField()),
+
+                    Forms\Components\Placeholder::make('linked_order')
+                        ->label('أمر الصيانة المرتبط')
+                        ->content(fn($record, callable $get) => static::maintenanceRecordLabel(
+                            MaintenanceRecord::with('car.customer')->find($get('maintenance_record_id'))
+                        ))
+                        ->visible(fn(callable $get) => !static::showsMaintenanceRecordField() && filled($get('maintenance_record_id')))
+                        ->columnSpanFull(),
+
                     // ربط الإيصال بأمر صيانة: بحث برقم الأمر أو اللوحة أو الماركة أو اسم الزبون أو هاتفه
                     Forms\Components\Select::make('maintenance_record_id')
+                        ->visible(fn() => static::showsMaintenanceRecordField())
                         ->label('أمر الصيانة')
                         ->placeholder('ابحث برقم الأمر أو اللوحة أو اسم الزبون أو هاتفه')
                         ->searchable()
@@ -355,6 +421,21 @@ class TreasuryResource extends Resource implements HasShieldPermissions
         ])
         ->filtersFormColumns(2)
             ->actions([
+                // الطباعة للإيصال المؤكد فقط؛ وتُسجَّل أول طباعة وعدد مرات الطباعة
+                TrackedHtml2MediaAction::make('print_receipt')
+                    ->label('طباعة الإيصال')
+                    ->icon('heroicon-o-printer')
+                    ->color('primary')
+                    ->preview()
+                    ->visible(fn(Treasury $record) => $record->isConfirmed())
+                    ->onPrint(fn(Treasury $record) => $record->markPrinted())
+                    ->content(fn(Treasury $record) => view('treasury-receipt', [
+                        'receipt' => $record->loadMissing(['account', 'maintenanceRecord.car.customer']),
+                    ])),
+
+                // وللمسودة يظهر زر "طباعة الإيصال" في نفس المكان: تأكيد وطباعة، أو رسالة توضح السبب
+                static::configureDraftPrintAction(Tables\Actions\Action::make('print_draft')),
+
                 Tables\Actions\ViewAction::make()
                     ->hidden(fn(Treasury $record) => Gate::allows('update', $record)),
                 Tables\Actions\EditAction::make(),
@@ -390,17 +471,9 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                         Notification::make()->title('تم إلغاء الإيصال')->success()->send();
                     }),
 
-                // الطباعة للإيصال المؤكد فقط؛ وتُسجَّل أول طباعة وعدد مرات الطباعة
-                TrackedHtml2MediaAction::make('print_receipt')
-                    ->label('طباعة الإيصال')
-                    ->icon('heroicon-o-printer')
-                    ->preview()
-                    ->visible(fn(Treasury $record) => $record->isConfirmed())
-                    ->onPrint(fn(Treasury $record) => $record->markPrinted())
-                    ->content(fn(Treasury $record) => view('treasury-receipt', [
-                        'receipt' => $record->loadMissing(['account', 'maintenanceRecord.car.customer']),
-                    ])),
             ])
+            // الأزرار في بداية الصف (يمين الجدول) بدل آخره، حتى لا تختفي خارج الشاشة
+            ->actionsPosition(Tables\Enums\ActionsPosition::BeforeColumns)
             ->defaultSort('id', 'desc');
     }
 

@@ -14,8 +14,9 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 // use Torgodly\Html2Media\Actions\Html2MediaAction;
-use Torgodly\Html2Media\Tables\Actions\Html2MediaAction as Html2MediaExportAction;
-use Torgodly\Html2Media\Tables\Actions\Html2MediaAction;
+// أزرار الطباعة ترسم المحتوى عند فتح المعاينة فقط (إصلاح البطء)
+use App\Filament\Actions\PrintAction as Html2MediaExportAction;
+use App\Filament\Actions\PrintAction as Html2MediaAction;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -626,6 +627,20 @@ class MaintenanceRecordResource extends Resource
             ])
             ->defaultSort('id', 'desc');
         // ->defaultSort('service_date', 'desc');
+    }
+
+    /**
+     * تحميل العلاقات مسبقا: أزرار الطباعة ترسم محتوى المطبوعات لكل صف في الجدول،
+     * فبدون هذا تتضاعف الاستعلامات مع كل صف وتبطؤ الصفحة.
+     */
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->with([
+            'car.customer',
+            'mechanic',
+            'services.serviceType',
+            'partUsages.part',
+        ]);
     }
 
     public static function getRelations(): array

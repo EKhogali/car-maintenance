@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\CarResource\RelationManagers;
 
-use Torgodly\Html2Media\Tables\Actions\Html2MediaAction;
+use App\Filament\Actions\PrintAction as Html2MediaAction;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\RelationManagers\RelationManager;

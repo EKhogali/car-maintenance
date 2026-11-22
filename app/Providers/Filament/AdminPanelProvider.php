@@ -38,14 +38,20 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            // ألوان هوية أقساط السيارات (من الشعار): أزرق أساسي، أزرق سماوي، أزرق داكن، ورمادي
             ->colors([
-                'primary' => '#3e2f92',   // Deep Violet (main brand color)
-                'secondary' => '#c9a15d', // Gold/Bronze (accent color)
-                'gray' => Color::Slate,   // رمادي هادئ متدرج (كان لونا واحدا فاتحا يضعف وضوح النصوص)
+                'primary' => Color::hex('#2A7FC0'),
+                'info' => Color::hex('#3AA6D8'),
+                'gray' => Color::Slate,
                 'success' => Color::Emerald,
+                'warning' => Color::Amber,
                 'danger' => Color::Rose,
             ])
-            // واجهة يغلب عليها البياض والمساحات (البند 23)؛ ألوان الهوية تُضبط لاحقا
+            ->brandName('أقساط السيارات - مركز الصيانة')
+            ->brandLogo(asset('images/logo-cropped.png'))
+            ->brandLogoHeight('3rem')
+            ->favicon(asset('images/logo-cropped.png'))
+            // واجهة يغلب عليها البياض والمساحات
             ->renderHook(
                 \Filament\View\PanelsRenderHook::HEAD_END,
                 fn(): string => view('filament.light-ui')->render(),
@@ -61,7 +67,7 @@ class AdminPanelProvider extends PanelProvider
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
             ->widgets([
                 Widgets\AccountWidget::class,
-                Widgets\FilamentInfoWidget::class,
+                \App\Filament\Widgets\QuickAccessCards::class,
             ])
             ->middleware([
                 EncryptCookies::class,
@@ -78,7 +84,8 @@ class AdminPanelProvider extends PanelProvider
                 Authenticate::class,
             ])
             ->plugins([
-                FilamentShieldPlugin::make(),
+                // أسماء الصلاحيات والأقسام في شاشة الأدوار بالعربية بدل الأسماء البرمجية
+                FilamentShieldPlugin::make()->localizePermissionLabels(),
             ]);
     }
 

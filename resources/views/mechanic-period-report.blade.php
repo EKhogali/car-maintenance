@@ -20,15 +20,15 @@
 <div style="font-family:Arial;direction:rtl;font-size:13px;color:#000;padding:20px;">
 
     {{-- Header --}}
-    <div style="display:flex;align-items:center;border-bottom:2px solid #3e2f92;padding-bottom:10px;margin-bottom:15px;">
-        <img src="{{ asset('storage/logo.jpg') }}" style="width:55px;margin-left:18px;">
+    <div style="display:flex;align-items:center;border-bottom:2px solid #1B2A6B;padding-bottom:10px;margin-bottom:15px;">
+        <img src="{{ asset('images/logo-cropped.png') }}" style="width:55px;margin-left:18px;">
         <div>
-            <h2 style="margin:0;color:#3e2f92;">شركة أقساط لبيع السيارات</h2>
+            <h2 style="margin:0;color:#1B2A6B;">شركة أقساط لبيع السيارات</h2>
             <p style="margin:0;">مركز الصيانة فرع جنزور</p>
         </div>
     </div>
 
-    <h3 style="text-align:center;background:#f6efe2;color:#3e2f92;border-right:4px solid #c9a15d;padding:6px;margin:0 0 15px;">
+    <h3 style="text-align:center;background:#eef6fc;color:#1B2A6B;border-right:4px solid #3AA6D8;padding:6px;margin:0 0 15px;">
         تقرير أعمال الفني
     </h3>
 
@@ -46,7 +46,7 @@
     {{-- Table of records --}}
     <table style="width:100%;border-collapse:collapse;" border="1">
         <thead>
-            <tr style="background:#faf5ea;">
+            <tr style="background:#f4f9fd;">
                 <th style="padding:5px;">رقم الأمر</th>
                 <th style="padding:5px;">التاريخ</th>
                 <th style="padding:5px;">السيارة / اللوحة</th>
@@ -90,7 +90,7 @@
     </p>
 
     {{-- Footer --}}
-    <div style="border-top:1px solid #ccc;margin-top:30px;padding-top:10px;text-align:center;line-height:1.7;color:#3e2f92;">
+    <div style="border-top:1px solid #ccc;margin-top:30px;padding-top:10px;text-align:center;line-height:1.7;color:#1B2A6B;">
         <div>www.aqssat.ly</div>
         <div>cars@aqssat.ly</div>
         <div>الهـواتف: 0918043777 / 0928043777</div>

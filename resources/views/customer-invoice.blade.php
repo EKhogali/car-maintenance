@@ -1,16 +1,16 @@
 <div style="font-family: Arial, sans-serif; direction: rtl; color: #000; font-size: 14px; padding: 20px;" dir="rtl">
 
     <!-- Header -->
-    <div style="display:flex; align-items:center; border-bottom:2px solid #3e2f92; padding-bottom:10px; margin-bottom:20px;">
-        <img src="{{ asset('storage/logo.jpg') }}" alt="logo" style="width:90px; height:auto; margin-left:25px;"> {{-- ✅ Maximized --}}
+    <div style="display:flex; align-items:center; border-bottom:2px solid #1B2A6B; padding-bottom:10px; margin-bottom:20px;">
+        <img src="{{ asset('images/logo-cropped.png') }}" alt="logo" style="width:90px; height:auto; margin-left:25px;"> {{-- ✅ Maximized --}}
         <div>
-            <h2 style="margin:0; color:#3e2f92;">شركة أقساط لبيع السيارات</h2>
+            <h2 style="margin:0; color:#1B2A6B;">شركة أقساط لبيع السيارات</h2>
             <p style="margin:0;">مركز الصيانة فرع جنزور</p>
         </div>
     </div>
 
     <!-- Title -->
-    <div style="background:#f6efe2; color:#3e2f92; border-right:4px solid #c9a15d; padding: 6px; font-weight: bold;">فاتورة صيانة</div>
+    <div style="background:#eef6fc; color:#1B2A6B; border-right:4px solid #3AA6D8; padding: 6px; font-weight: bold;">فاتورة صيانة</div>
 
     <!-- Customer & Car Info -->
     <table style="width: 100%; border-collapse: collapse; margin-top: 10px;">
@@ -39,11 +39,11 @@
     </table>
 
     <!-- Services Table -->
-    <div style="background:#f6efe2; color:#3e2f92; border-right:4px solid #c9a15d; padding: 6px; font-weight: bold; margin-top: 20px;">الخدمات المقدمة
+    <div style="background:#eef6fc; color:#1B2A6B; border-right:4px solid #3AA6D8; padding: 6px; font-weight: bold; margin-top: 20px;">الخدمات المقدمة
     </div>
     <table style="width: 100%; border-collapse: collapse;" border="1">
         <thead>
-            <tr style="background: #faf5ea;">
+            <tr style="background: #f4f9fd;">
                 <th style="padding: 6px;">الخدمة</th>
                 <!-- <th style="padding: 6px;">السعر</th> -->
             </tr>
@@ -61,11 +61,11 @@
     </table>
 
     <!-- Parts Table (With Price and Subtotal) -->
-    <div style="background:#f6efe2; color:#3e2f92; border-right:4px solid #c9a15d; padding: 6px; font-weight: bold; margin-top: 20px;">القطع المستخدمة
+    <div style="background:#eef6fc; color:#1B2A6B; border-right:4px solid #3AA6D8; padding: 6px; font-weight: bold; margin-top: 20px;">القطع المستخدمة
     </div>
     <table style="width: 100%; border-collapse: collapse;" border="1">
         <thead>
-            <tr style="background: #faf5ea;">
+            <tr style="background: #f4f9fd;">
                 <th style="padding: 6px; text-align: center; vertical-align: middle;">القطعة</th>
                 <th style="padding: 6px; text-align: center; vertical-align: middle;">الكمية</th>
                 <th style="padding: 6px; text-align: center; vertical-align: middle;">سعر الوحدة</th>
@@ -114,8 +114,8 @@
             <td style="padding: 5px;">{{ number_format($record->discount, 2) }} د.ل</td>
         </tr>
         <tr>
-            <td style="padding: 5px; background:#f6efe2; color:#3e2f92; font-weight:bold;"><strong>الإجمالي بعد الخصم:</strong></td>
-            <td style="padding: 5px; background:#f6efe2; color:#3e2f92; font-weight:bold;">
+            <td style="padding: 5px; background:#eef6fc; color:#1B2A6B; font-weight:bold;"><strong>الإجمالي بعد الخصم:</strong></td>
+            <td style="padding: 5px; background:#eef6fc; color:#1B2A6B; font-weight:bold;">
                 {{ number_format(($serviceTotal + $partsTotal) - $record->discount, 2) }} د.ل</td>
         </tr>
         @if($record->advance_payment > 0)
@@ -125,8 +125,8 @@
             </tr>
         @endif
         <tr>
-            <td style="padding: 5px; background:#eceaf6; color:#3e2f92; font-weight:bold;"><strong>المبلغ المتبقي:</strong></td>
-            <td style="padding: 5px; background:#eceaf6; color:#3e2f92; font-weight:bold;">
+            <td style="padding: 5px; background:#e3eef8; color:#1B2A6B; font-weight:bold;"><strong>المبلغ المتبقي:</strong></td>
+            <td style="padding: 5px; background:#e3eef8; color:#1B2A6B; font-weight:bold;">
                 {{ number_format(($serviceTotal + $partsTotal) - $record->discount - $record->advance_payment, 2) }} د.ل
             </td>
         </tr>
@@ -144,7 +144,7 @@
 
     <!-- Footer -->
     <div
-        style="border-top: 1px solid #ccc; padding-top: 12px; font-size: 13px; text-align: center; margin-top: 40px; color: #3e2f92; line-height: 1.8;">
+        style="border-top: 1px solid #ccc; padding-top: 12px; font-size: 13px; text-align: center; margin-top: 40px; color: #1B2A6B; line-height: 1.8;">
         <div>الموقع الإلكتروني: www.aqssat.ly</div>
         <div>البريد الإلكتروني: cars@aqssat.ly</div>
         <div>الهـواتف: 0918043777 / 0928043777</div>

@@ -10,7 +10,7 @@ use Torgodly\Html2Media\Tables\Actions\Html2MediaAction;
  * مثل Html2MediaAction، لكنه يستدعي onPrint() عند الضغط الفعلي على "طباعة" أو "حفظ PDF".
  * (لا نعتمد على content() لأن المكتبة ترسم المحتوى مع كل صف في الجدول.)
  */
-class TrackedHtml2MediaAction extends Html2MediaAction
+class TrackedHtml2MediaAction extends PrintAction
 {
     protected ?Closure $onPrint = null;
 

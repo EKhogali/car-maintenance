@@ -49,12 +49,7 @@ class EditCustomer extends EditRecord
                 ->outlined()
                 ->disabled(),
 
-            Actions\Action::make('add_receipt')
-                ->label('إضافة إيصال')
-                ->icon('heroicon-o-plus')
-                ->color('success')
-                ->visible(fn() => auth()->user()?->can('create_treasury'))
-                ->url(IncomeReceiptResource::getUrl('create', ['customer_id' => $customer->id])),
+            // زر "إضافة إيصال" أزيل من سجل الزبون: الإيصال يُضاف من داخل أمر الصيانة (فيرتبط به) أو من شاشة الإيصالات
 
             Actions\DeleteAction::make(),
         ];
