@@ -154,25 +154,26 @@ class PaymentMethodLedger extends Page implements HasForms
                 ->content(fn() => view('reports.payment-method-ledger', ['ledger' => $this->getLedger(), 'print' => true])),
 
             Action::make('export_ledger')
-                ->label('تصدير Excel / CSV')
+                ->label('تصدير Excel')
                 ->icon('heroicon-o-arrow-down-tray')
                 ->color('gray')
                 ->outlined()
                 ->action(function () {
                     $l = $this->getLedger();
 
-                    return response()->streamDownload(function () use ($l) {
-                        $out = fopen('php://output', 'w');
-                        fwrite($out, "\xEF\xBB\xBF");
-                        fputcsv($out, ['الحساب', $l['account']->name, 'من', Fmt::date($l['from']), 'إلى', Fmt::date($l['to'])]);
-                        fputcsv($out, ['التاريخ', 'رقم الإيصال', 'النوع', 'الزبون / الجهة', 'أمر الصيانة', 'وذلك عن', 'إجمالي الإيصال', 'مدين (قبض)', 'دائن (صرف)', 'الرصيد']);
-                        fputcsv($out, ['', '', '', 'رصيد أول المدة', '', '', '', '', '', Fmt::money($l['opening'])]);
-                        foreach ($l['lines'] as $r) {
-                            fputcsv($out, [$r['date'], $r['receipt_id'], $r['type'], $r['party'], $r['order_id'], $r['purpose'], Fmt::money($r['total']), Fmt::money($r['debit']), Fmt::money($r['credit']), Fmt::money($r['balance'])]);
-                        }
-                        fputcsv($out, ['', '', '', 'الإجمالي / رصيد آخر المدة', '', '', '', Fmt::money($l['debit']), Fmt::money($l['credit']), Fmt::money($l['closing'])]);
-                        fclose($out);
-                    }, 'ledger_' . $l['account']->method . '_' . now()->format('Ymd_His') . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+                    $rows = [['', '', '', 'رصيد أول المدة', '', '', '', '', '', round($l['opening'], 2)]];
+                    foreach ($l['lines'] as $r) {
+                        $rows[] = [$r['date'], $r['receipt_id'], $r['type'], $r['party'], $r['order_id'], $r['purpose'],
+                            round($r['total'], 2), round($r['debit'], 2), round($r['credit'], 2), round($r['balance'], 2)];
+                    }
+                    $rows[] = ['', '', '', 'الإجمالي / رصيد آخر المدة', '', '', '', round($l['debit'], 2), round($l['credit'], 2), round($l['closing'], 2)];
+
+                    return \App\Support\XlsxExport::download(
+                        'كشف ' . $l['account']->name . ' ' . now()->format('Y-m-d His'),
+                        ['التاريخ', 'رقم الإيصال', 'النوع', 'الزبون / الجهة', 'أمر الصيانة', 'وذلك عن', 'إجمالي الإيصال', 'مدين (قبض)', 'دائن (صرف)', 'الرصيد'],
+                        $rows,
+                        [['كشف حساب: ' . $l['account']->name, 'من ' . Fmt::date($l['from']), 'إلى ' . Fmt::date($l['to'])]],
+                    );
                 }),
         ];
     }

@@ -47,8 +47,9 @@ class MaintenanceRecordPartPolicy
      */
     public function delete(User $user, MaintenanceRecordPart $maintenanceRecordPart): bool
     {
-        // منع حذف السجلات في كل النظام (الدفعة 6): لا يُحذف أي سجل حتى من المدير العام
-        return false;
+        // استثناء من منع الحذف (بطلب المستخدم): يمكن إزالة سطر قطعة من أمر الصيانة لتصحيح الخطأ،
+        // ويُسجَّل السطر المحذوف في سجل النظام (انظر MaintenanceRecordPartObserver::deleted)
+        return $user->can('delete_maintenance::record::part');
     }
 
     /**

@@ -62,7 +62,11 @@ class UsedPartsRelationManager extends RelationManager
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
-                // الحذف ممنوع في كل النظام؛ تصحيح السطر الخاطئ يكون بتعديله
+                // استثناء من منع الحذف: إزالة سطر قطعة خاطئ (بصلاحية حذف قطع الأوامر)، ويُسجَّل في سجل النظام
+                Tables\Actions\DeleteAction::make()
+                    ->label('إلغاء القطعة')
+                    ->modalHeading('إلغاء قطعة الغيار من أمر الصيانة')
+                    ->modalDescription('ستُزال القطعة من هذا الأمر ويُعاد حساب الإجمالي، ويُسجَّل ذلك باسمك. هل أنت متأكد؟'),
             ])
             ->emptyStateHeading('لا توجد قطع غيار في هذا الأمر');
     }

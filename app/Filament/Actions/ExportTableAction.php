@@ -2,17 +2,16 @@
 
 namespace App\Filament\Actions;
 
+use App\Support\XlsxExport;
 use Filament\Actions\Action;
 use Filament\Tables\Columns\Column;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Contracts\HasTable;
-use Illuminate\Support\Str;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
- * زر "تصدير Excel / CSV" لأي صفحة فيها جدول: يصدّر كل الصفوف المطابقة للبحث والفلاتر والترتيب الحالي
- * (وليس الصفحة الظاهرة فقط)، بالأعمدة الظاهرة وبنفس العناوين والتنسيق المعروض.
- * الملف CSV بترميز UTF-8 مع BOM فيفتح مباشرة في Excel بالعربية.
+ * زر "تصدير Excel" لأي صفحة فيها جدول: ملف ‎.xlsx‎ بكل الصفوف المطابقة للبحث والفلاتر والترتيب الحالي
+ * (وليس الصفحة الظاهرة فقط)، بالأعمدة الظاهرة وبنفس العناوين والتنسيق المعروض، والمبالغ أرقاما.
  */
 class ExportTableAction extends Action
 {
@@ -25,14 +24,14 @@ class ExportTableAction extends Action
     {
         parent::setUp();
 
-        $this->label('تصدير Excel / CSV')
+        $this->label('تصدير Excel')
             ->icon('heroicon-o-arrow-down-tray')
             ->color('gray')
             ->outlined()
             ->action(fn(HasTable $livewire) => static::download($livewire));
     }
 
-    public static function download(HasTable $livewire, ?string $filename = null): StreamedResponse
+    public static function download(HasTable $livewire, ?string $filename = null): BinaryFileResponse
     {
         $table = $livewire->getTable();
 
@@ -44,14 +43,7 @@ class ExportTableAction extends Action
 
         $query = $livewire->getFilteredSortedTableQuery();
 
-        $filename ??= Str::slug((string) ($table->getPluralModelLabel() ?: 'export'), '_', 'ar') . '_' . now()->format('Y_m_d_His') . '.csv';
-
-        return response()->streamDownload(function () use ($columns, $query) {
-            $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF"); // BOM: ليقرأ Excel العربية صحيحة
-
-            fputcsv($out, array_map(fn(Column $c) => static::clean($c->getLabel()), $columns));
-
+        $rows = (function () use ($columns, $query) {
             foreach ($query->lazy(500) as $record) {
                 $row = [];
                 foreach ($columns as $column) {
@@ -66,11 +58,17 @@ class ExportTableAction extends Action
                     }
                     $row[] = static::clean($value);
                 }
-                fputcsv($out, $row);
+                yield $row;
             }
+        })();
 
-            fclose($out);
-        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+        $title = (string) ($table->getPluralModelLabel() ?: 'تصدير');
+
+        return XlsxExport::download(
+            $filename ?? ($title . ' ' . now()->format('Y-m-d His')),
+            array_map(fn(Column $c) => static::clean($c->getLabel()), $columns),
+            $rows,
+        );
     }
 
     protected static function clean($value): string
