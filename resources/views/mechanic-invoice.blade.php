@@ -1,3 +1,4 @@
+<style>bdi { unicode-bidi: isolate; padding: 0 2px; }</style>
 @php
     $servicesTotal     = $record->services->sum('price');
     $discount          = $record->discount ?? 0;
@@ -13,16 +14,16 @@
 <div style="font-family: Arial, sans-serif; direction: rtl; color:#000; font-size:14px; padding:20px;">
 
     {{-- Header --}}
-    <div style="display:flex; align-items:center; border-bottom:2px solid #3e2f92; padding-bottom:10px; margin-bottom:20px;">
-        <img src="{{ asset('storage/logo.jpg') }}" alt="logo" style="width:90px; height:auto; margin-left:25px;"> {{-- ✅ Maximized --}}
+    <div style="display:flex; align-items:center; border-bottom:2px solid #1B2A6B; padding-bottom:10px; margin-bottom:20px;">
+        <img src="{{ asset('images/logo-cropped.png') }}" alt="logo" style="width:90px; height:auto; margin-left:25px;"> {{-- ✅ Maximized --}}
         <div>
-            <h2 style="margin:0; color:#3e2f92;">شركة أقساط لبيع السيارات</h2>
+            <h2 style="margin:0; color:#1B2A6B;">شركة أقساط لبيع السيارات</h2>
             <p style="margin:0;">مركز الصيانة فرع جنزور</p>
         </div>
     </div>
 
     {{-- Title --}}
-    <h3 style="text-align:center; margin:0 0 15px; background:#c9a15d; color:#fff; padding:6px;">فاتورة فني الصيانة</h3>
+    <h3 style="text-align:center; margin:0 0 15px; color:#1B2A6B; border-right:4px solid #3AA6D8; padding:6px;">فاتورة فني الصيانة</h3>
 
     {{-- Basic Info --}}
     <table style="width:100%; border-collapse:collapse; margin-bottom:15px;">
@@ -30,7 +31,7 @@
             <td style="padding:5px;"><strong>رقم الطلب:</strong></td>
             <td style="padding:5px;">{{ $record->id }}</td>
             <td style="padding:5px;"><strong>التاريخ:</strong></td>
-            <td style="padding:5px;">{{ $record->service_date }}</td>
+            <td style="padding:5px;">{{ \App\Support\Fmt::date($record->service_date) }}</td>
         </tr>
         <tr>
             <td style="padding:5px;"><strong>الفني:</strong></td>
@@ -41,10 +42,10 @@
     </table>
 
     {{-- Services --}}
-    <div style="background:#c9a15d; color:#fff; padding:6px; font-weight:bold;">الخدمات المنفذة</div>
+    <div style=" color:#1B2A6B; border-right:4px solid #3AA6D8; padding:6px; font-weight:bold;">الخدمات المنفذة</div>
     <table style="width:100%; border-collapse:collapse;" border="1">
         <thead>
-            <tr style="background:#f8e4b8;">
+            <tr style="">
                 <th style="padding:6px;">الخدمة</th>
                 <th style="padding:6px;">السعر</th>
             </tr>
@@ -53,7 +54,7 @@
             @foreach ($record->services as $srv)
                 <tr>
                     <td style="padding:6px;">{{ $srv->serviceType->name }}</td>
-                    <td style="padding:6px;">{{ number_format($srv->price,2) }} د.ل</td>
+                    <td style="padding:6px;">{{ number_format($srv->price, 3) }} د.ل</td>
                 </tr>
             @endforeach
         </tbody>
@@ -65,29 +66,29 @@
     <table style="width:100%; border-collapse:collapse; margin-top:20px;">
         <tr>
             <td style="padding:5px;"><strong>إجمالي الخدمات:</strong></td>
-            <td style="padding:5px;">{{ number_format($servicesTotal,2) }} د.ل</td>
+            <td style="padding:5px;">{{ number_format($servicesTotal, 3) }} د.ل</td>
         </tr>
         <tr>
             <td style="padding:5px;"><strong>الخصم:</strong></td>
-            <td style="padding:5px;">{{ number_format($discount, 2) }} د.ل</td>
+            <td style="padding:5px;">{{ number_format($discount, 3) }} د.ل</td>
         </tr>
         <tr>
             <td style="padding:5px;"><strong>إجمالي بعد الخصم:</strong></td>
-            <td style="padding:5px;">{{ number_format($remained, 2)  }} د.ل</td>
+            <td style="padding:5px;">{{ number_format($remained, 3)  }} د.ل</td>
         </tr>
 
     <tr>
         <td style="padding:5px;"><strong>مستحق الفني ({{ $mechanicPct }}% من الخدمات):</strong></td>
-        <td style="padding:5px;">{{ number_format($mechanicAmount, 2) }} د.ل</td>
+        <td style="padding:5px;">{{ number_format($mechanicAmount, 3) }} د.ل</td>
     </tr>
     </table>
 
     {{-- Footer --}}
-    <div style="border-top:1px solid #ccc; margin-top:35px; padding-top:10px; font-size:13px; color:#3e2f92; text-align:center; line-height:1.7;">
+    <div style="border-top:1px solid #ccc; margin-top:35px; padding-top:10px; font-size:13px; color:#1B2A6B; text-align:center; line-height:1.7;">
         <div>www.aqssat.ly</div>
         <div>cars@aqssat.ly</div>
         <div>الهـواتف: 0918043777 / 0928043777</div>
-        <div style="color:#888;">{{ now()->format('Y-m-d H:i:s') }}</div>
+        <div style="color:#888;">{{ now()->format(\App\Support\Fmt::DATETIME) }}</div>
     </div>
 
 </div>

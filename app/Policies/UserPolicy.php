@@ -62,7 +62,8 @@ class UserPolicy
      */
     public function delete(User $user): bool
     {
-        return $user->can('delete_user');
+        // منع حذف السجلات في كل النظام (الدفعة 6): لا يُحذف أي سجل حتى من المدير العام
+        return false;
     }
 
     /**
@@ -73,7 +74,8 @@ class UserPolicy
      */
     public function deleteAny(User $user): bool
     {
-        return $user->can('delete_any_user');
+        // منع حذف السجلات في كل النظام (الدفعة 6): لا يُحذف أي سجل حتى من المدير العام
+        return false;
     }
 
     /**
@@ -84,7 +86,8 @@ class UserPolicy
      */
     public function forceDelete(User $user): bool
     {
-        return $user->can('force_delete_user');
+        // منع حذف السجلات في كل النظام (الدفعة 6): لا يُحذف أي سجل حتى من المدير العام
+        return false;
     }
 
     /**
@@ -95,7 +98,8 @@ class UserPolicy
      */
     public function forceDeleteAny(User $user): bool
     {
-        return $user->can('force_delete_any_user');
+        // منع حذف السجلات في كل النظام (الدفعة 6): لا يُحذف أي سجل حتى من المدير العام
+        return false;
     }
 
     /**

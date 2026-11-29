@@ -1,0 +1,97 @@
+<?php
+
+namespace App\Filament\Widgets;
+
+use App\Filament\Pages;
+use App\Filament\Resources;
+use App\Models;
+use Filament\Widgets\Widget;
+
+/**
+ * بطاقات الوصول السريع في الصفحة الرئيسية، مقسمة إلى أقسام.
+ * كل مستخدم يرى فقط البطاقات المسموح له بها، والقسم الفارغ لا يظهر.
+ */
+class QuickAccessCards extends Widget
+{
+    protected static string $view = 'filament.widgets.quick-access-cards';
+
+    protected int|string|array $columnSpan = 'full';
+
+    protected static ?int $sort = 2;
+
+    // البطاقات روابط تنقل، فتظهر مع الصفحة مباشرة بدل التحميل المؤجل
+    protected static bool $isLazy = false;
+
+    /** الاسم الذي يظهر في شاشة الأدوار (Shield)؛ لا يُعرض فوق البطاقات */
+    protected function getHeading(): string
+    {
+        return 'بطاقات الوصول السريع';
+    }
+
+    /** [القسم => [وصف القسم، أيقونة القسم، البطاقات]]؛ البطاقة: [المورد أو الصفحة، العنوان، الوصف، الأيقونة، العدد] */
+    protected function definitions(): array
+    {
+        return [
+            'أوامر الصيانة' => ['استلام السيارات وأوامر الصيانة وطباعتها', 'heroicon-o-wrench-screwdriver', [
+                [Resources\MaintenanceRecordResource::class, 'أوامر الصيانة', 'إنشاء ومتابعة أوامر الصيانة والفواتير', 'heroicon-o-wrench-screwdriver', fn() => Models\MaintenanceRecord::count()],
+                [Resources\MaintenanceRecordPartResource::class, 'قطع غيار الأوامر', 'القطع المصروفة على أوامر الصيانة', 'heroicon-o-cog', null],
+            ]],
+            'الخزينة' => ['إيصالات القبض والصرف وتأكيدها وطباعتها', 'heroicon-o-banknotes', [
+                [Resources\IncomeReceiptResource::class, 'إيصالات القبض', 'استلام دفعات الزبائن وطباعتها', 'heroicon-o-arrow-down-tray', fn() => Models\Treasury::where('type', 'income')->effective()->count()],
+                [Resources\ExpenseReceiptResource::class, 'إيصالات الصرف', 'المصروفات وصرف المبالغ', 'heroicon-o-arrow-up-tray', fn() => Models\Treasury::where('type', 'expense')->effective()->count()],
+                [Resources\TreasuryResource::class, 'كل حركات الخزينة', 'القبض والصرف معا في قائمة واحدة', 'heroicon-o-banknotes', null],
+                [Resources\AccountResource::class, 'الحسابات', 'دليل الحسابات وأرصدتها الافتتاحية', 'heroicon-o-building-library', fn() => Models\Account::count()],
+                [Resources\PaymentMethodAccountResource::class, 'الأرصدة الافتتاحية', 'أرصدة النقدي والصكوك والحوالات والبطاقات', 'heroicon-o-wallet', null],
+            ]],
+            'التقارير' => ['تقارير قابلة للتصفية والطباعة', 'heroicon-o-chart-bar', [
+                [Pages\FinancialReport::class, 'تقرير الخزينة', 'القبض والصرف والصافي حسب الفترة والحساب، مع الطباعة', 'heroicon-o-chart-pie', null],
+                [Pages\AccountStatement::class, 'كشف حركة حساب', 'حركة أي حساب برصيده الافتتاحي ومدينه ودائنه، مع الطباعة', 'heroicon-o-document-chart-bar', null],
+                [Pages\PaymentMethodLedger::class, 'حسابات طرق الدفع', 'الأستاذ المساعد للنقدي والصكوك والحوالات والبطاقات', 'heroicon-o-book-open', null],
+                [Pages\MechanicStatement::class, 'مستحقات الفنيين', 'المستحق والمدفوع والمطلوب لكل فني', 'heroicon-o-user-circle', null],
+                [Resources\MechanicResource::class, 'تقارير الفنيين', 'تقرير فترة لكل فني من قائمة الفنيين', 'heroicon-o-document-chart-bar', null],
+            ]],
+            'البيانات الرئيسية' => ['الزبائن والسيارات والفنيون والقطع والخدمات', 'heroicon-o-circle-stack', [
+                [Resources\CustomerResource::class, 'الزبائن', 'بيانات الزبائن وأوامرهم ومدفوعاتهم', 'heroicon-o-users', fn() => Models\Customer::count()],
+                [Resources\CarResource::class, 'السيارات', 'سيارات الزبائن ونماذج الاستلام', 'heroicon-o-truck', fn() => Models\Car::count()],
+                [Resources\MechanicResource::class, 'الفنيون', 'الفنيون ونسبهم', 'heroicon-o-user-group', fn() => Models\Mechanic::count()],
+                [Resources\PartResource::class, 'قطع الغيار', 'دليل القطع وأسعار التكلفة', 'heroicon-o-cog-6-tooth', fn() => Models\Part::count()],
+                [Resources\SupplierResource::class, 'الموردون', 'موردو القطع وما اشتُري منهم وما صُرف لهم', 'heroicon-o-building-storefront', fn() => Models\Supplier::count()],
+                [Resources\ServiceTypeResource::class, 'الخدمات', 'أنواع الخدمات وأسعارها', 'heroicon-o-clipboard-document-list', fn() => Models\ServiceType::count()],
+                [Resources\ServiceCategoryResource::class, 'تصنيفات الخدمات', 'تجميع الخدمات في تصنيفات', 'heroicon-o-squares-2x2', null],
+                [Resources\TagResource::class, 'الوسوم', 'وسوم لتصنيف حركات الخزينة', 'heroicon-o-tag', null],
+            ]],
+        ];
+    }
+
+    public function getSections(): array
+    {
+        $sections = [];
+
+        foreach ($this->definitions() as $title => [$description, $icon, $cards]) {
+            $visible = collect($cards)
+                ->filter(fn($c) => is_subclass_of($c[0], \Filament\Resources\Resource::class)
+                    ? $c[0]::canViewAny()
+                    : $c[0]::canAccess())
+                ->map(function ($c) {
+                    $isResource = is_subclass_of($c[0], \Filament\Resources\Resource::class);
+
+                    return [
+                        'url' => $isResource ? $c[0]::getUrl('index') : $c[0]::getUrl(),
+                        'title' => $c[1],
+                        'description' => $c[2],
+                        'icon' => $c[3],
+                        'count' => $c[4] ? $c[4]() : null,
+                        'create' => $isResource && $c[0]::canCreate() && $c[0]::hasPage('create') ? $c[0]::getUrl('create') : null,
+                    ];
+                })
+                ->values()
+                ->all();
+
+            if ($visible) {
+                $sections[] = ['title' => $title, 'description' => $description, 'icon' => $icon, 'cards' => $visible];
+            }
+        }
+
+        return $sections;
+    }
+}

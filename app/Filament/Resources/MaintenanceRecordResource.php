@@ -14,8 +14,9 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 // use Torgodly\Html2Media\Actions\Html2MediaAction;
-use Torgodly\Html2Media\Tables\Actions\Html2MediaAction as Html2MediaExportAction;
-use Torgodly\Html2Media\Tables\Actions\Html2MediaAction;
+// أزرار الطباعة ترسم المحتوى عند فتح المعاينة فقط (إصلاح البطء)
+use App\Filament\Actions\PrintAction as Html2MediaExportAction;
+use App\Filament\Actions\PrintAction as Html2MediaAction;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -160,7 +161,9 @@ class MaintenanceRecordResource extends Resource
                 ->label('نسبة الفني (%)')
                 ->numeric()
                 ->suffix('%')
-                ->disabled()          // show-only
+                ->helperText('تُنسخ من بيانات الفني عند اختياره، ويمكن تعديلها لهذا الأمر فقط دون أن تتأثر الأوامر الأخرى')
+                // قابلة للتعديل داخل الأمر لنفس المستخدمين المسموح لهم بزر "نسبة الفني" في الجدول
+                ->disabled(fn() => !in_array(auth()->id(), [1, 2, 3]))
                 ->dehydrated(true),   // still gets saved with the record
 
             // (optional) tiny helper field – stays in Livewire only, never saved:
@@ -395,13 +398,17 @@ class MaintenanceRecordResource extends Resource
                                 'car',
                                 fn($cq) =>
                                 $cq->where('make', 'like', $like)
+                                    ->orWhere('model', 'like', $like)
                                     ->orWhere('license_plate', 'like', $like)
+                                    ->orWhere('vin', 'like', $like)
                             )
                             ->orWhereHas(
                                 'car.customer',
                                 fn($cq) =>
                                 $cq->where('name', 'like', $like)
-                            );
+                                    ->orWhere('phone', 'like', $like)
+                            )
+                            ->orWhereHas('mechanic', fn($mq) => $mq->where('name', 'like', $like));
                     });
                 })
                 ->wrap()   // let long values wrap nicely
@@ -411,6 +418,13 @@ class MaintenanceRecordResource extends Resource
 
             Tables\Columns\TextColumn::make('mechanic.name')
                 ->label(__('maintenance.mechanic'))
+                ->url(fn(MaintenanceRecord $record) => $record->mechanic_id ? MechanicResource::getUrl('edit', ['record' => $record->mechanic_id]) : null)
+                ->toggleable(),
+
+            // الضغط على اسم الزبون يفتح بياناته
+            Tables\Columns\TextColumn::make('car.customer.name')
+                ->label('الزبون')
+                ->url(fn(MaintenanceRecord $record) => $record->car?->customer_id ? CustomerResource::getUrl('edit', ['record' => $record->car->customer_id]) : null)
                 ->toggleable(),
 
             Tables\Columns\TextColumn::make('service_date')
@@ -436,7 +450,7 @@ class MaintenanceRecordResource extends Resource
 
             Tables\Columns\TextColumn::make('discount')
                 ->label('الخصم')
-                ->formatStateUsing(fn($state) => number_format($state, 2) . ' د.ل')
+                ->formatStateUsing(fn($state) => number_format($state, 3) . ' د.ل')
                 ->toggleable(),
 
             Tables\Columns\TextColumn::make('due')
@@ -454,12 +468,16 @@ class MaintenanceRecordResource extends Resource
 
             Tables\Columns\TextColumn::make('advance_payment')
                 ->label('الدفعة المقدمة')
-                ->formatStateUsing(fn($state) => number_format($state, 2) . ' د.ل')
+                ->formatStateUsing(fn($state) => number_format($state, 3) . ' د.ل')
                 ->toggleable(isToggledHiddenByDefault: true),
 
+            // المتبقي على الزبون = المستحق − (الدفعة المقدمة + إيصالات القبض غير الملغاة)
             Tables\Columns\TextColumn::make('remained')
-                ->label('المتبقي')
-                ->toggleable(isToggledHiddenByDefault: true),
+                ->label('المتبقي على الزبون')
+                ->state(fn(MaintenanceRecord $record) => $record->remainingAmount())
+                ->formatStateUsing(fn($state) => number_format((float) $state, 3) . ' د.ل')
+                ->color(fn($state) => $state > 0 ? 'danger' : 'success')
+                ->weight('bold'),
 
             Tables\Columns\TextColumn::make('mechanic_pct')
                 ->label('نسبة الفني')
@@ -488,7 +506,51 @@ class MaintenanceRecordResource extends Resource
                 Tables\Filters\Filter::make('due')
                     ->label(__('maintenance.filter.due'))
                     ->query(fn($query) => $query->whereDate('next_due_date', '<=', now())),
+
+                Tables\Filters\Filter::make('customer')
+                    ->form([
+                        Forms\Components\Select::make('customer_id')
+                            ->label('الزبون')
+                            ->searchable()
+                            ->getSearchResultsUsing(fn(string $search) => \App\Models\Customer::query()
+                                ->where('name', 'like', "%{$search}%")->orWhere('phone', 'like', "%{$search}%")
+                                ->limit(30)->pluck('name', 'id'))
+                            ->getOptionLabelUsing(fn($value) => \App\Models\Customer::find($value)?->name),
+                    ])
+                    ->query(fn(Builder $query, array $data) => $query->when(
+                        $data['customer_id'] ?? null,
+                        fn($q, $id) => $q->whereHas('car', fn($c) => $c->where('customer_id', $id))
+                    ))
+                    ->indicateUsing(fn(array $data) => ($data['customer_id'] ?? null)
+                        ? 'الزبون: ' . \App\Models\Customer::find($data['customer_id'])?->name : null),
+
+                Tables\Filters\SelectFilter::make('mechanic_id')
+                    ->label('الفني')
+                    ->relationship('mechanic', 'name')
+                    ->searchable()
+                    ->preload(),
+
+                Tables\Filters\Filter::make('service_date')
+                    ->form([
+                        Forms\Components\DatePicker::make('from')->label('تاريخ الخدمة من'),
+                        Forms\Components\DatePicker::make('to')->label('تاريخ الخدمة إلى'),
+                    ])
+                    ->query(fn(Builder $query, array $data) => $query
+                        ->when($data['from'] ?? null, fn($q, $d) => $q->whereDate('service_date', '>=', $d))
+                        ->when($data['to'] ?? null, fn($q, $d) => $q->whereDate('service_date', '<=', $d))),
+
+                Tables\Filters\SelectFilter::make('payment_method')
+                    ->label('طريقة الدفع')
+                    ->options(['0' => 'نقدي', '1' => 'بطاقة', '2' => 'تحويل']),
+
+                Tables\Filters\TernaryFilter::make('has_parts')
+                    ->label('بها قطع غيار')
+                    ->queries(
+                        true: fn(Builder $q) => $q->whereHas('partUsages'),
+                        false: fn(Builder $q) => $q->whereDoesntHave('partUsages'),
+                    ),
             ])
+            ->filtersFormColumns(2)
             ->actions([
                 // Tables\Actions\ViewAction::make(),
                 Tables\Actions\EditAction::make(),
@@ -528,13 +590,23 @@ class MaintenanceRecordResource extends Resource
                     ->visible(fn() => in_array(auth()->id(), [1, 2, 3])),
 
 
+                // إضافة إيصال قبض مرتبط بهذا الأمر مباشرة
+                Tables\Actions\Action::make('add_payment')
+                    ->label('إضافة دفعة')
+                    ->icon('heroicon-o-banknotes')
+                    ->color('success')
+                    ->visible(fn() => auth()->user()?->can('create_treasury'))
+                    ->url(fn($record) => \App\Filament\Resources\IncomeReceiptResource::getUrl('create', [
+                        'maintenance_record_id' => $record->id,
+                    ])),
+
                 Html2MediaAction::make('print_receive_form')
                     ->label('نموذج استلام سيارة')
                     // ->modal(false)
                     ->icon('heroicon-o-printer')
                     ->preview() // ✅ This works now
                     // ->content(fn ($record) => view('car-receive-form', ['car' => $record])),
-                    ->content(fn($record) => view('car-receive-form', ['car' => $record->car])),
+                    ->content(fn($record) => view('car-receive-form', ['car' => $record->car, 'record' => $record])),
 
 
 
@@ -568,10 +640,24 @@ class MaintenanceRecordResource extends Resource
         // ->defaultSort('service_date', 'desc');
     }
 
+    /**
+     * تحميل العلاقات مسبقا: أزرار الطباعة ترسم محتوى المطبوعات لكل صف في الجدول،
+     * فبدون هذا تتضاعف الاستعلامات مع كل صف وتبطؤ الصفحة.
+     */
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->with([
+            'car.customer',
+            'mechanic',
+            'services.serviceType',
+            'partUsages.part',
+        ]);
+    }
+
     public static function getRelations(): array
     {
         return [
-            // UsedPartsRelationManager::class,
+            RelationManagers\UsedPartsRelationManager::class,
         ];
     }
 

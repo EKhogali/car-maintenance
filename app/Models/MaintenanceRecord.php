@@ -35,6 +35,12 @@ class MaintenanceRecord extends Model
         'company_amount',
     ];
 
+    protected static function booted(): void
+    {
+        // تعديل الدفعة المقدمة أو الفني أو النسبة قد يغير استحقاق الفني
+        static::saved(fn(self $order) => MechanicAccrual::syncFor($order));
+    }
+
     public function recalculateTotals(): void
     {
         $servicesTotal = $this->services->sum('price'); // A
@@ -47,16 +53,16 @@ class MaintenanceRecord extends Model
         $discountedServiceTotal = max(0, $servicesTotal - $discount); // C = A - B
 
         // E = Discounted Service Total * Mechanic Percentage
-        $mechanicAmount = round($discountedServiceTotal * $mechanicPct, 2);
+        $mechanicAmount = round($discountedServiceTotal * $mechanicPct, 3);
 // dd($servicesTotal, $discount, $discountedServiceTotal, $mechanicAmount);
         // G = Supervisor share from parts (10% of F)
-        $supervisorFromParts = round($partsTotal * 0.10, 2)  * 0.1;
+        $supervisorFromParts = round($partsTotal * 0.10, 3)  * 0.1;
 // dd($supervisorFromParts * 0.1);
         // H = Supervisor share from service revenue (10% of Mechanic Share E)
-        $supervisorFromServices = round($mechanicAmount * 0.10, 2);
+        $supervisorFromServices = round($mechanicAmount * 0.10, 3);
 
         // M = Supervisor share from service after discount (10% of C)
-        $supervisorFromDiscountedService = round($discountedServiceTotal * 0.10, 2);
+        $supervisorFromDiscountedService = round($discountedServiceTotal * 0.10, 3);
 
         // Total Supervisor Amount (G + H + M)
         $supervisorAmount = $supervisorFromParts +  $supervisorFromDiscountedService;
@@ -65,7 +71,7 @@ class MaintenanceRecord extends Model
         $due = $discountedServiceTotal + $partsTotal;
 
         // Company Share = Due - Advance Payment - Parts Total - Mechanic Share - Supervisor Share
-        $companyAmount = round(($discountedServiceTotal + ($partsTotal * 0.1))   - $mechanicAmount - $supervisorAmount, 2);
+        $companyAmount = round(($discountedServiceTotal + ($partsTotal * 0.1))   - $mechanicAmount - $supervisorAmount, 3);
 // dd($discountedServiceTotal , $partsTotal, $partsTotal * 0.1   , $mechanicAmount , $supervisorAmount, $companyAmount);
         // Update Model Fields
         $this->services_total = $servicesTotal;
@@ -76,6 +82,9 @@ class MaintenanceRecord extends Model
         $this->due = $due;
 
         $this->saveQuietly(); // Prevent infinite loop if called from observer
+
+        // استحقاق الفني يُثبت عندما يغطي المحصَّل نصيبه
+        MechanicAccrual::syncFor($this);
     }
 
 
@@ -95,10 +104,10 @@ class MaintenanceRecord extends Model
     //     $discountedServiceTotal = max(0, $servicesTotal - $discount);
 
     //     $mechanicAmount = round($discountedServiceTotal * $mechanicPct / 100, 2);
-    //     $supervisorAmount = round(($servicesTotal + $billablePartsTotal) * 0.10, 2);
-    //     // $supervisorAmount = round(($servicesTotal + $partsTotal) * 0.10, 2);
+    //     $supervisorAmount = round(($servicesTotal + $billablePartsTotal) * 0.10, 3);
+    //     // $supervisorAmount = round(($servicesTotal + $partsTotal) * 0.10, 3);
     //     $due = $discountedServiceTotal + $partsTotal;
-    //     $companyAmount = round($due - $advance - $partsTotal - $mechanicAmount - $supervisorAmount, 2);
+    //     $companyAmount = round($due - $advance - $partsTotal - $mechanicAmount - $supervisorAmount, 3);
 
     //     $this->services_total = $servicesTotal;
     //     $this->parts_total = $partsTotal;
@@ -147,6 +156,41 @@ class MaintenanceRecord extends Model
     public function services()
     {
         return $this->hasMany(MaintenanceRecordServiceType::class);
+    }
+
+    public function receipts()
+    {
+        return $this->hasMany(Treasury::class);
+    }
+
+    public function mechanicAccrual()
+    {
+        return $this->hasOne(MechanicAccrual::class);
+    }
+
+    /**
+     * المحصَّل من الزبون على هذا الأمر = الدفعة المقدمة (الطريقة القديمة) + إيصالات القبض المرتبطة بالأمر.
+     * $confirmedOnly: المؤكدة فقط (لإثبات استحقاق الفني)، وإلا فكل غير الملغاة (لعرض المتبقي).
+     */
+    public function paidAmount(bool $confirmedOnly = false): float
+    {
+        $receipts = $this->receipts()->where('type', 'income')
+            ->when($confirmedOnly, fn($q) => $q->where('status', Treasury::STATUS_CONFIRMED), fn($q) => $q->effective())
+            ->sum('amount');
+
+        return round((float) $this->advance_payment + (float) $receipts, 3);
+    }
+
+    /** المتبقي على الزبون لهذا الأمر = المستحق − المحصَّل */
+    public function remainingAmount(): float
+    {
+        return round((float) $this->due - $this->paidAmount(), 3);
+    }
+
+    /** الموردون الذين اشتُريت منهم قطع هذا الأمر */
+    public function suppliers()
+    {
+        return Supplier::whereIn('id', $this->partUsages()->whereNotNull('supplier_id')->select('supplier_id'))->orderBy('name')->get();
     }
 
     public function scopeDueSoon($query)

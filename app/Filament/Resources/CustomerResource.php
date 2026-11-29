@@ -69,6 +69,17 @@ class CustomerResource extends Resource
             Tables\Columns\TextColumn::make('city')
                 ->label(__('customer.city')),
 
+            // الضغط على المتبقي يفتح أوامر صيانة هذا الزبون
+            Tables\Columns\TextColumn::make('remaining')
+                ->label('المتبقي على الزبون')
+                ->state(fn(Customer $record) => $record->remainingTotal())
+                ->formatStateUsing(fn($state) => number_format((float) $state, 3) . ' د.ل')
+                ->color(fn($state) => $state > 0 ? 'danger' : 'success')
+                ->weight('bold')
+                ->url(fn(Customer $record) => MaintenanceRecordResource::getUrl('index', [
+                    'tableFilters' => ['customer' => ['customer_id' => $record->id]],
+                ])),
+
             Tables\Columns\TextColumn::make('created_at')
                 ->label(__('customer.created_at'))
                 ->since(),

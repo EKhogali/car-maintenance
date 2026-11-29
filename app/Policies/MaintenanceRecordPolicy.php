@@ -47,7 +47,8 @@ class MaintenanceRecordPolicy
      */
     public function delete(User $user, MaintenanceRecord $maintenanceRecord): bool
     {
-        return $user->can('delete_maintenance::record');
+        // منع حذف السجلات في كل النظام (الدفعة 6): لا يُحذف أي سجل حتى من المدير العام
+        return false;
     }
 
     /**
@@ -55,7 +56,8 @@ class MaintenanceRecordPolicy
      */
     public function deleteAny(User $user): bool
     {
-        return $user->can('delete_any_maintenance::record');
+        // منع حذف السجلات في كل النظام (الدفعة 6): لا يُحذف أي سجل حتى من المدير العام
+        return false;
     }
 
     /**
@@ -63,7 +65,8 @@ class MaintenanceRecordPolicy
      */
     public function forceDelete(User $user, MaintenanceRecord $maintenanceRecord): bool
     {
-        return $user->can('force_delete_maintenance::record');
+        // منع حذف السجلات في كل النظام (الدفعة 6): لا يُحذف أي سجل حتى من المدير العام
+        return false;
     }
 
     /**
@@ -71,7 +74,8 @@ class MaintenanceRecordPolicy
      */
     public function forceDeleteAny(User $user): bool
     {
-        return $user->can('force_delete_any_maintenance::record');
+        // منع حذف السجلات في كل النظام (الدفعة 6): لا يُحذف أي سجل حتى من المدير العام
+        return false;
     }
 
     /**

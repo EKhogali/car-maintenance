@@ -47,6 +47,8 @@ class MaintenanceRecordPartPolicy
      */
     public function delete(User $user, MaintenanceRecordPart $maintenanceRecordPart): bool
     {
+        // استثناء من منع الحذف (بطلب المستخدم): يمكن إزالة سطر قطعة من أمر الصيانة لتصحيح الخطأ،
+        // ويُسجَّل السطر المحذوف في سجل النظام (انظر MaintenanceRecordPartObserver::deleted)
         return $user->can('delete_maintenance::record::part');
     }
 
@@ -55,7 +57,8 @@ class MaintenanceRecordPartPolicy
      */
     public function deleteAny(User $user): bool
     {
-        return $user->can('delete_any_maintenance::record::part');
+        // منع حذف السجلات في كل النظام (الدفعة 6): لا يُحذف أي سجل حتى من المدير العام
+        return false;
     }
 
     /**
@@ -63,7 +66,8 @@ class MaintenanceRecordPartPolicy
      */
     public function forceDelete(User $user, MaintenanceRecordPart $maintenanceRecordPart): bool
     {
-        return $user->can('force_delete_maintenance::record::part');
+        // منع حذف السجلات في كل النظام (الدفعة 6): لا يُحذف أي سجل حتى من المدير العام
+        return false;
     }
 
     /**
@@ -71,7 +75,8 @@ class MaintenanceRecordPartPolicy
      */
     public function forceDeleteAny(User $user): bool
     {
-        return $user->can('force_delete_any_maintenance::record::part');
+        // منع حذف السجلات في كل النظام (الدفعة 6): لا يُحذف أي سجل حتى من المدير العام
+        return false;
     }
 
     /**

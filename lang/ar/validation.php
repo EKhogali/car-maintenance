@@ -1,0 +1,81 @@
+<?php
+
+// رسائل التحقق بالعربية (القواعد الأكثر استخداما في النظام)
+return [
+    'accepted' => 'يجب قبول حقل :attribute.',
+    'after' => 'يجب أن يكون :attribute تاريخا بعد :date.',
+    'after_or_equal' => 'يجب أن يكون :attribute تاريخا بعد أو يساوي :date.',
+    'alpha_num' => 'يجب أن يحتوي :attribute على حروف وأرقام فقط.',
+    'array' => 'يجب أن يكون :attribute قائمة.',
+    'before' => 'يجب أن يكون :attribute تاريخا قبل :date.',
+    'before_or_equal' => 'يجب أن يكون :attribute تاريخا قبل أو يساوي :date.',
+    'between' => [
+        'numeric' => 'يجب أن تكون قيمة :attribute بين :min و :max.',
+        'string' => 'يجب أن يكون طول :attribute بين :min و :max حرفا.',
+        'array' => 'يجب أن يحتوي :attribute على عدد عناصر بين :min و :max.',
+        'file' => 'يجب أن يكون حجم :attribute بين :min و :max كيلوبايت.',
+    ],
+    'boolean' => 'يجب أن تكون قيمة :attribute نعم أو لا.',
+    'confirmed' => 'تأكيد :attribute غير مطابق.',
+    'current_password' => 'كلمة المرور غير صحيحة.',
+    'date' => ':attribute ليس تاريخا صحيحا.',
+    'date_format' => 'يجب أن يكون :attribute بالصيغة :format.',
+    'different' => 'يجب أن يختلف :attribute عن :other.',
+    'digits' => 'يجب أن يتكون :attribute من :digits أرقام.',
+    'email' => 'يجب أن يكون :attribute بريدا إلكترونيا صحيحا.',
+    'exists' => 'القيمة المختارة في :attribute غير موجودة.',
+    'file' => 'يجب أن يكون :attribute ملفا.',
+    'filled' => 'حقل :attribute مطلوب.',
+    'gt' => [
+        'numeric' => 'يجب أن تكون قيمة :attribute أكبر من :value.',
+    ],
+    'gte' => [
+        'numeric' => 'يجب أن تكون قيمة :attribute أكبر من أو تساوي :value.',
+    ],
+    'image' => 'يجب أن يكون :attribute صورة.',
+    'in' => 'القيمة المختارة في :attribute غير صحيحة.',
+    'integer' => 'يجب أن يكون :attribute عددا صحيحا.',
+    'lt' => [
+        'numeric' => 'يجب أن تكون قيمة :attribute أقل من :value.',
+    ],
+    'lte' => [
+        'numeric' => 'يجب أن تكون قيمة :attribute أقل من أو تساوي :value.',
+    ],
+    'max' => [
+        'numeric' => 'يجب ألا تزيد قيمة :attribute عن :max.',
+        'string' => 'يجب ألا يزيد طول :attribute عن :max حرفا.',
+        'array' => 'يجب ألا يحتوي :attribute على أكثر من :max عناصر.',
+        'file' => 'يجب ألا يزيد حجم :attribute عن :max كيلوبايت.',
+    ],
+    'mimes' => 'يجب أن يكون :attribute ملفا من نوع: :values.',
+    'min' => [
+        'numeric' => 'يجب ألا تقل قيمة :attribute عن :min.',
+        'string' => 'يجب ألا يقل طول :attribute عن :min حرفا.',
+        'array' => 'يجب أن يحتوي :attribute على :min عناصر على الأقل.',
+        'file' => 'يجب ألا يقل حجم :attribute عن :min كيلوبايت.',
+    ],
+    'not_in' => 'القيمة المختارة في :attribute غير صحيحة.',
+    'numeric' => 'يجب أن يكون :attribute رقما.',
+    'password' => [
+        'letters' => 'يجب أن تحتوي :attribute على حرف واحد على الأقل.',
+        'mixed' => 'يجب أن تحتوي :attribute على حرف كبير وحرف صغير على الأقل.',
+        'numbers' => 'يجب أن تحتوي :attribute على رقم واحد على الأقل.',
+        'symbols' => 'يجب أن تحتوي :attribute على رمز واحد على الأقل.',
+        'uncompromised' => ':attribute المدخلة ظهرت في تسريب بيانات، اختر غيرها.',
+    ],
+    'regex' => 'صيغة :attribute غير صحيحة.',
+    'required' => 'حقل :attribute مطلوب.',
+    'required_if' => 'حقل :attribute مطلوب عندما يكون :other هو :value.',
+    'required_with' => 'حقل :attribute مطلوب عند وجود :values.',
+    'same' => 'يجب أن يتطابق :attribute مع :other.',
+    'size' => [
+        'numeric' => 'يجب أن تكون قيمة :attribute مساوية لـ :size.',
+        'string' => 'يجب أن يكون طول :attribute :size حرفا.',
+    ],
+    'string' => 'يجب أن يكون :attribute نصا.',
+    'unique' => 'قيمة :attribute مستخدمة من قبل.',
+    'url' => 'صيغة الرابط :attribute غير صحيحة.',
+
+    'custom' => [],
+    'attributes' => [],
+];

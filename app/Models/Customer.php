@@ -24,4 +24,27 @@ class Customer extends Model
 {
     return $this->hasMany(Car::class);
 }
+
+    public function maintenanceRecords()
+    {
+        return $this->hasManyThrough(MaintenanceRecord::class, Car::class);
+    }
+
+    /** إيصالات القبض المرتبطة بأوامر صيانة سيارات هذا الزبون */
+    public function receiptsQuery()
+    {
+        return Treasury::query()
+            ->where('type', 'income')
+            ->whereHas('maintenanceRecord.car', fn($q) => $q->where('customer_id', $this->id));
+    }
+
+    /** إجمالي المتبقي على الزبون في كل أوامره (المستحق − الدفعة المقدمة − إيصالات القبض غير الملغاة) */
+    public function remainingTotal(): float
+    {
+        $due = (float) $this->maintenanceRecords()->sum('due');
+        $advance = (float) $this->maintenanceRecords()->sum('advance_payment');
+        $receipts = (float) $this->receiptsQuery()->effective()->sum('amount');
+
+        return round($due - $advance - $receipts, 3);
+    }
 }

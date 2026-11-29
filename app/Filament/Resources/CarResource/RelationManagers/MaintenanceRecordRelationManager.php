@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\CarResource\RelationManagers;
 
-use Torgodly\Html2Media\Tables\Actions\Html2MediaAction;
+use App\Filament\Actions\PrintAction as Html2MediaAction;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -95,7 +95,7 @@ class MaintenanceRecordRelationManager extends RelationManager
 
             Tables\Columns\TextColumn::make('cost')
                 ->label(__('maintenance.cost'))
-                ->formatStateUsing(fn ($state) => number_format($state, 2) . '')
+                ->formatStateUsing(fn ($state) => number_format($state, 3) . '')
                 ->sortable(),
 
             Tables\Columns\TextColumn::make('odometer_reading')

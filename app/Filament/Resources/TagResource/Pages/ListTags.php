@@ -13,6 +13,7 @@ class ListTags extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            \App\Filament\Actions\ExportTableAction::make(),
             Actions\CreateAction::make(),
         ];
     }

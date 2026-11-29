@@ -38,11 +38,35 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            // ألوان هوية أقساط السيارات (من الشعار): أزرق أساسي، أزرق سماوي، أزرق داكن، ورمادي
             ->colors([
-                'primary' => '#3e2f92',   // Deep Violet (main brand color)
-                'secondary' => '#c9a15d', // Gold/Bronze (accent color)
-                'gray' => '#e6e6e6',      // Light Gray (backgrounds, neutral)
+                'primary' => Color::hex('#2A7FC0'),
+                'info' => Color::hex('#3AA6D8'),
+                'gray' => Color::Slate,
+                'success' => Color::Emerald,
+                'warning' => Color::Amber,
+                'danger' => Color::Rose,
             ])
+            ->brandName('أقساط السيارات - مركز الصيانة')
+            ->brandLogo(asset('images/logo-cropped.png'))
+            ->brandLogoHeight('3rem')
+            ->favicon(asset('images/logo-cropped.png'))
+            // واجهة يغلب عليها البياض والمساحات
+            ->renderHook(
+                \Filament\View\PanelsRenderHook::HEAD_END,
+                fn(): string => view('filament.light-ui')->render(),
+            )
+            // المطبوعات العربية: إصلاح المسافات بين الكلمات واتجاه علامات الترقيم في html2canvas
+            ->renderHook(
+                \Filament\View\PanelsRenderHook::BODY_END,
+                fn(): string => view('filament.rtl-print-fix')->render(),
+            )
+            // لا قائمة جانبية في أي صفحة؛ التنقل من بطاقات لوحة التحكم، وزر ثابت في الشريط العلوي يرجع إليها
+            ->navigation(false)
+            ->renderHook(
+                \Filament\View\PanelsRenderHook::TOPBAR_START,
+                fn(): string => view('filament.dashboard-button')->render(),
+            )
 
             ->theme(asset('css/filament/admin/theme.css'))
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
@@ -53,7 +77,7 @@ class AdminPanelProvider extends PanelProvider
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
             ->widgets([
                 Widgets\AccountWidget::class,
-                Widgets\FilamentInfoWidget::class,
+                \App\Filament\Widgets\QuickAccessCards::class,
             ])
             ->middleware([
                 EncryptCookies::class,
@@ -70,7 +94,8 @@ class AdminPanelProvider extends PanelProvider
                 Authenticate::class,
             ])
             ->plugins([
-                FilamentShieldPlugin::make(),
+                // أسماء الصلاحيات والأقسام في شاشة الأدوار بالعربية بدل الأسماء البرمجية
+                FilamentShieldPlugin::make()->localizePermissionLabels(),
             ]);
     }
 

@@ -18,15 +18,15 @@
     <div class="grid grid-cols-3 gap-6 mt-8">
         <x-filament::card>
             <h2 class="text-sm font-medium">{{ __('report.income') }}</h2>
-            <p class="text-3xl font-bold">{{ number_format($totalIncome, 2) }}</p>
+            <p class="text-3xl font-bold">{{ number_format($totalIncome, 3) }}</p>
         </x-filament::card>
         <x-filament::card>
             <h2 class="text-sm font-medium">{{ __('report.expense') }}</h2>
-            <p class="text-3xl font-bold">{{ number_format($totalExpense, 2) }}</p>
+            <p class="text-3xl font-bold">{{ number_format($totalExpense, 3) }}</p>
         </x-filament::card>
         <x-filament::card>
             <h2 class="text-sm font-medium">{{ __('report.net') }}</h2>
-            <p class="text-3xl font-bold">{{ number_format($net, 2) }}</p>
+            <p class="text-3xl font-bold">{{ number_format($net, 3) }}</p>
         </x-filament::card>
     </div>
 
@@ -48,7 +48,7 @@
                         <td class="px-4 py-2">{{ optional($tx->transaction_date)->format('Y-m-d') ?? '' }}</td>
                         <td class="px-4 py-2">{{ $tx->account->name ?? '' }}</td>
                         <td class="px-4 py-2">{{ __("report.{$tx->type}") }}</td>
-                        <td class="px-4 py-2">{{ number_format($tx->amount, 2) }}</td>
+                        <td class="px-4 py-2">{{ number_format($tx->amount, 3) }}</td>
                         <td class="px-4 py-2">{{ $tx->tags->pluck('name')->join(', ') }}</td>
                     </tr>
                 @empty

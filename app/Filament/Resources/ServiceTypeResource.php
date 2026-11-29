@@ -69,7 +69,7 @@ class ServiceTypeResource extends Resource
                 Tables\Columns\TextColumn::make('price')
                     ->label(__('service_type.price'))
                     ->sortable()
-                    ->formatStateUsing(fn($state) => number_format($state, 2) . ''),
+                    ->formatStateUsing(fn($state) => number_format($state, 3) . ''),
 
                 Tables\Columns\TextColumn::make('created_at')
                     ->label(__('service_type.created_at'))

@@ -47,7 +47,7 @@ class PartResource extends Resource
             TextColumn::make('name')->label('اسم القطعة')->searchable(),
             TextColumn::make('code')->label('الرمز')->toggleable(),
             TextColumn::make('price')->label('السعر')
-    ->formatStateUsing(fn ($state) => number_format($state, 2) . ''),
+    ->formatStateUsing(fn ($state) => number_format($state, 3) . ''),
         ])
         ->filters([
             Tables\Filters\TernaryFilter::make('price')
