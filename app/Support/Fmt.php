@@ -7,7 +7,7 @@ use Carbon\Carbon;
 /**
  * تنسيق موحد للعرض والطباعة:
  * - التاريخ بصيغة yyyy/MM/dd في كل الواجهات والمطبوعات
- * - المبالغ بخانتين عشريتين
+ * - المبالغ بثلاث خانات عشرية (الدينار الليبي = 1000 درهم)
  * - التفقيط بالعربية بالدينار الليبي والدرهم (الدينار = 1000 درهم)
  */
 class Fmt
@@ -15,6 +15,9 @@ class Fmt
     public const DATE = 'Y/m/d';
 
     public const DATETIME = 'Y/m/d H:i';
+
+    /** عدد الخانات العشرية المعتمد في كل الأرقام المالية */
+    public const DECIMALS = 3;
 
     public static function date($value): string
     {
@@ -44,13 +47,18 @@ class Fmt
 
     public static function money($value): string
     {
-        return number_format((float) $value, 2);
+        return number_format((float) $value, self::DECIMALS);
     }
 
-    /** التفقيط: 1250.5 ← «ألف ومائتان وخمسون دينارا وخمسمائة درهم لا غير» */
+    /**
+     * التفقيط: الدنانير كتابة والدراهم بالأرقام، وتبدأ الجملة بـ«فقط» وتنتهي بـ«لا غير».
+     * 1250.5   ← «فقط ألف ومائتان وخمسون دينارا و 500 درهم لا غير»
+     * 300      ← «فقط ثلاثمائة دينار لا غير»
+     * 0.75     ← «فقط 750 درهم لا غير»
+     */
     public static function tafqeet($amount): string
     {
-        $amount = round((float) $amount, 3);
+        $amount = round((float) $amount, self::DECIMALS);
         $dinars = (int) floor($amount);
         $dirhams = (int) round(($amount - $dinars) * 1000);
         if ($dirhams === 1000) {
@@ -63,10 +71,10 @@ class Fmt
             $parts[] = self::countNoun($dinars, 'دينار', 'ديناران', 'دنانير', 'دينارا');
         }
         if ($dirhams > 0) {
-            $parts[] = self::countNoun($dirhams, 'درهم', 'درهمان', 'دراهم', 'درهما');
+            $parts[] = $dirhams . ' درهم';
         }
 
-        return implode(' و', $parts) . ' لا غير';
+        return 'فقط ' . implode(' و ', $parts) . ' لا غير';
     }
 
     /** العدد مع المعدود بصيغته الصحيحة (مفرد، مثنى، جمع 3-10، تمييز منصوب 11-99) */

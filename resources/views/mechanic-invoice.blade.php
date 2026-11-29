@@ -54,7 +54,7 @@
             @foreach ($record->services as $srv)
                 <tr>
                     <td style="padding:6px;">{{ $srv->serviceType->name }}</td>
-                    <td style="padding:6px;">{{ number_format($srv->price,2) }} د.ل</td>
+                    <td style="padding:6px;">{{ number_format($srv->price, 3) }} د.ل</td>
                 </tr>
             @endforeach
         </tbody>
@@ -66,20 +66,20 @@
     <table style="width:100%; border-collapse:collapse; margin-top:20px;">
         <tr>
             <td style="padding:5px;"><strong>إجمالي الخدمات:</strong></td>
-            <td style="padding:5px;">{{ number_format($servicesTotal,2) }} د.ل</td>
+            <td style="padding:5px;">{{ number_format($servicesTotal, 3) }} د.ل</td>
         </tr>
         <tr>
             <td style="padding:5px;"><strong>الخصم:</strong></td>
-            <td style="padding:5px;">{{ number_format($discount, 2) }} د.ل</td>
+            <td style="padding:5px;">{{ number_format($discount, 3) }} د.ل</td>
         </tr>
         <tr>
             <td style="padding:5px;"><strong>إجمالي بعد الخصم:</strong></td>
-            <td style="padding:5px;">{{ number_format($remained, 2)  }} د.ل</td>
+            <td style="padding:5px;">{{ number_format($remained, 3)  }} د.ل</td>
         </tr>
 
     <tr>
         <td style="padding:5px;"><strong>مستحق الفني ({{ $mechanicPct }}% من الخدمات):</strong></td>
-        <td style="padding:5px;">{{ number_format($mechanicAmount, 2) }} د.ل</td>
+        <td style="padding:5px;">{{ number_format($mechanicAmount, 3) }} د.ل</td>
     </tr>
     </table>
 

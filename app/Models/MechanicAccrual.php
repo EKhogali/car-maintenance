@@ -13,7 +13,7 @@ class MechanicAccrual extends Model
     protected $fillable = ['mechanic_id', 'maintenance_record_id', 'amount', 'accrued_on'];
 
     protected $casts = [
-        'amount' => 'decimal:2',
+        'amount' => 'decimal:3',
         'accrued_on' => 'date',
     ];
 
@@ -33,7 +33,7 @@ class MechanicAccrual extends Model
      */
     public static function syncFor(MaintenanceRecord $order): ?self
     {
-        $amount = round((float) $order->mechanic_amount, 2);
+        $amount = round((float) $order->mechanic_amount, 3);
         if (!$order->mechanic_id || $amount <= 0) {
             return null;
         }

@@ -84,8 +84,8 @@
                     <td style="padding: 6px; text-align: center; vertical-align: middle;">{{ $usage->part->name }}</td>
                     <td style="padding: 6px; text-align: center; vertical-align: middle;">{{ $usage->quantity }}</td>
                     <td style="padding: 6px; text-align: center; vertical-align: middle;">
-                        {{ number_format($usage->unit_price, 2) }}</td>
-                    <td style="padding: 6px; text-align: center; vertical-align: middle;">{{ number_format($subtotal, 2) }}
+                        {{ number_format($usage->unit_price, 3) }}</td>
+                    <td style="padding: 6px; text-align: center; vertical-align: middle;">{{ number_format($subtotal, 3) }}
                     </td>
                 </tr>
             @endforeach
@@ -100,46 +100,46 @@
 
         <tr>
             <td style="padding: 5px;"><strong>إجمالي الخدمات:</strong></td>
-            <td style="padding: 5px;">{{ number_format($serviceTotal, 2) }} د.ل</td>
+            <td style="padding: 5px;">{{ number_format($serviceTotal, 3) }} د.ل</td>
         </tr>
         <tr>
             <td style="padding: 5px;"><strong>إجمالي قطع الغيار:</strong></td>
-            <td style="padding: 5px;">{{ number_format($partsTotal, 2) }} د.ل</td>
+            <td style="padding: 5px;">{{ number_format($partsTotal, 3) }} د.ل</td>
         </tr>
         <tr>
             <td style="padding: 5px;"><strong>المجموع الفرعي:</strong></td>
-            <td style="padding: 5px;">{{ number_format($serviceTotal + $partsTotal, 2) }} د.ل</td>
+            <td style="padding: 5px;">{{ number_format($serviceTotal + $partsTotal, 3) }} د.ل</td>
         </tr>
         <tr>
             <td style="padding: 5px;"><strong>الخصم:</strong></td>
-            <td style="padding: 5px;">{{ number_format($record->discount, 2) }} د.ل</td>
+            <td style="padding: 5px;">{{ number_format($record->discount, 3) }} د.ل</td>
         </tr>
         <tr>
             <td style="padding: 5px; color:#1B2A6B; font-weight:bold;"><strong>الإجمالي بعد الخصم:</strong></td>
             <td style="padding: 5px; color:#1B2A6B; font-weight:bold;">
-                {{ number_format(($serviceTotal + $partsTotal) - $record->discount, 2) }} د.ل</td>
+                {{ number_format(($serviceTotal + $partsTotal) - $record->discount, 3) }} د.ل</td>
         </tr>
         @if($record->advance_payment > 0)
             <tr>
                 <td style="padding: 5px;"><strong>الدفعة المقدمة:</strong></td>
-                <td style="padding: 5px;">{{ number_format($record->advance_payment, 2) }} د.ل</td>
+                <td style="padding: 5px;">{{ number_format($record->advance_payment, 3) }} د.ل</td>
             </tr>
         @endif
         @php
             // المدفوع بإيصالات القبض المرتبطة بالأمر (غير الملغاة)، ثم المتبقي على الزبون = المستحق − الدفعة المقدمة − الإيصالات
-            $receiptsPaid = round($record->paidAmount() - (float) $record->advance_payment, 2);
-            $remaining = round(($serviceTotal + $partsTotal) - $record->discount - $record->paidAmount(), 2);
+            $receiptsPaid = round($record->paidAmount() - (float) $record->advance_payment, 3);
+            $remaining = round(($serviceTotal + $partsTotal) - $record->discount - $record->paidAmount(), 3);
         @endphp
         @if($receiptsPaid > 0)
             <tr>
                 <td style="padding: 5px;"><strong>المدفوع بإيصالات قبض:</strong></td>
-                <td style="padding: 5px;"><bdi>{{ number_format($receiptsPaid, 2) }}</bdi> د.ل</td>
+                <td style="padding: 5px;"><bdi>{{ number_format($receiptsPaid, 3) }}</bdi> د.ل</td>
             </tr>
         @endif
         <tr>
             <td style="padding: 5px; font-weight:bold; border-top: 1.5px solid #000;"><strong>المتبقي على الزبون:</strong></td>
             <td style="padding: 5px; font-weight:bold; border-top: 1.5px solid #000;">
-                <bdi>{{ number_format($remaining, 2) }}</bdi> د.ل
+                <bdi>{{ number_format($remaining, 3) }}</bdi> د.ل
             </td>
         </tr>
 

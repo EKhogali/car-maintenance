@@ -43,7 +43,7 @@ class MaintenanceRecordPartResource extends Resource
         $recalc = function (callable $get, callable $set) {
             $cost = (float) ($get('cost_price') ?: 0);
             $markup = (float) ($get('markup') ?: 0);
-            $set('unit_price', round($cost + $markup, 2));
+            $set('unit_price', round($cost + $markup, 3));
         };
 
         return [
@@ -137,17 +137,17 @@ class MaintenanceRecordPartResource extends Resource
 
                 Tables\Columns\TextColumn::make('cost_price')
                     ->label('سعر التكلفة')
-                    ->formatStateUsing(fn ($state) => number_format($state, 2) . ' د.ل')
+                    ->formatStateUsing(fn ($state) => number_format($state, 3) . ' د.ل')
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('markup')
                     ->label('الزيادة')
-                    ->formatStateUsing(fn ($state) => number_format($state, 2) . ' د.ل')
+                    ->formatStateUsing(fn ($state) => number_format($state, 3) . ' د.ل')
                     ->toggleable(),
 
                 Tables\Columns\TextColumn::make('unit_price')
                     ->label('السعر للزبون')
-                    ->formatStateUsing(fn ($state) => number_format($state, 2) . ' د.ل'),
+                    ->formatStateUsing(fn ($state) => number_format($state, 3) . ' د.ل'),
             ])
             ->filters([])
             ->actions([

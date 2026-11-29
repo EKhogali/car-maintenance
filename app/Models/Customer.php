@@ -45,6 +45,6 @@ class Customer extends Model
         $advance = (float) $this->maintenanceRecords()->sum('advance_payment');
         $receipts = (float) $this->receiptsQuery()->effective()->sum('amount');
 
-        return round($due - $advance - $receipts, 2);
+        return round($due - $advance - $receipts, 3);
     }
 }

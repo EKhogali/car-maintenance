@@ -35,6 +35,7 @@ class Treasury extends Model
         'card_amount',
         'cheque_amount',
         'type',
+        'receipt_type_id',
         'reference',
         'manual_receipt_no',
         'note',
@@ -61,6 +62,12 @@ class Treasury extends Model
     public function account()
     {
         return $this->belongsTo(Account::class);
+    }
+
+    /** نوع أمر القبض (إيراد خدمة، إيرادات أخرى، تمويل خزينة...) */
+    public function receiptType()
+    {
+        return $this->belongsTo(ReceiptType::class);
     }
 
     public function maintenanceRecord()

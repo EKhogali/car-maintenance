@@ -5,21 +5,21 @@
     <div class="tr-cards">
         <div class="tr-card tr-in">
             <span class="tr-label">إجمالي القبض</span>
-            <span class="tr-value">{{ number_format($totals['income'], 2) }} <small>د.ل</small></span>
+            <span class="tr-value">{{ number_format($totals['income'], 3) }} <small>د.ل</small></span>
             <span class="tr-sub">{{ number_format($totals['income_count']) }} إيصال</span>
         </div>
         <div class="tr-card tr-out">
             <span class="tr-label">إجمالي الصرف</span>
-            <span class="tr-value">{{ number_format($totals['expense'], 2) }} <small>د.ل</small></span>
+            <span class="tr-value">{{ number_format($totals['expense'], 3) }} <small>د.ل</small></span>
             <span class="tr-sub">{{ number_format($totals['expense_count']) }} إيصال</span>
         </div>
         <div class="tr-card tr-net">
             <span class="tr-label">الصافي (قبض − صرف)</span>
-            <span class="tr-value">{{ number_format($totals['net'], 2) }} <small>د.ل</small></span>
+            <span class="tr-value">{{ number_format($totals['net'], 3) }} <small>د.ل</small></span>
             <span class="tr-sub">
                 @foreach ($totals['split'] as $label => $v)
                     @if ($v['income'] || $v['expense'])
-                        {{ $label }}: {{ number_format($v['income'] - $v['expense'], 2) }}@if (! $loop->last) · @endif
+                        {{ $label }}: {{ number_format($v['income'] - $v['expense'], 3) }}@if (! $loop->last) · @endif
                     @endif
                 @endforeach
             </span>

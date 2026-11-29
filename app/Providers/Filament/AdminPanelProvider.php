@@ -56,7 +56,17 @@ class AdminPanelProvider extends PanelProvider
                 \Filament\View\PanelsRenderHook::HEAD_END,
                 fn(): string => view('filament.light-ui')->render(),
             )
-            ->sidebarCollapsibleOnDesktop()
+            // المطبوعات العربية: إصلاح المسافات بين الكلمات واتجاه علامات الترقيم في html2canvas
+            ->renderHook(
+                \Filament\View\PanelsRenderHook::BODY_END,
+                fn(): string => view('filament.rtl-print-fix')->render(),
+            )
+            // لا قائمة جانبية في أي صفحة؛ التنقل من بطاقات لوحة التحكم، وزر ثابت في الشريط العلوي يرجع إليها
+            ->navigation(false)
+            ->renderHook(
+                \Filament\View\PanelsRenderHook::TOPBAR_START,
+                fn(): string => view('filament.dashboard-button')->render(),
+            )
 
             ->theme(asset('css/filament/admin/theme.css'))
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')

@@ -53,7 +53,7 @@ class FinancialReport extends Page implements HasTable
         foreach (Treasury::PAYMENT_SPLIT as $field => $label) {
             $splitColumns[] = Tables\Columns\TextColumn::make($field)
                 ->label($label)
-                ->numeric(2)
+                ->numeric(3)
                 ->toggleable(isToggledHiddenByDefault: true);
         }
 
@@ -77,7 +77,7 @@ class FinancialReport extends Page implements HasTable
                     ->formatStateUsing(fn($state, Treasury $record) => '#' . $state . ' — ' . ($record->maintenanceRecord?->car?->customer?->name ?? '-'))
                     ->placeholder('-')
                     ->wrap(),
-                Tables\Columns\TextColumn::make('amount')->label('المبلغ')->numeric(2)->sortable(),
+                Tables\Columns\TextColumn::make('amount')->label('المبلغ')->numeric(3)->sortable(),
                 ...$splitColumns,
                 Tables\Columns\TextColumn::make('creator.name')->label('أنشأه')->toggleable(),
                 Tables\Columns\TextColumn::make('note')->label('ملاحظات')->limit(40)->toggleable(isToggledHiddenByDefault: true),

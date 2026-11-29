@@ -45,17 +45,17 @@ class UsedPartsRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('quantity')->label('الكمية'),
                 Tables\Columns\TextColumn::make('cost_price')
                     ->label('التكلفة (داخلي)')
-                    ->formatStateUsing(fn($state) => number_format((float) $state, 2) . ' د.ل'),
+                    ->formatStateUsing(fn($state) => number_format((float) $state, 3) . ' د.ل'),
                 Tables\Columns\TextColumn::make('markup')
                     ->label('الزيادة')
-                    ->formatStateUsing(fn($state) => number_format((float) $state, 2) . ' د.ل'),
+                    ->formatStateUsing(fn($state) => number_format((float) $state, 3) . ' د.ل'),
                 Tables\Columns\TextColumn::make('unit_price')
                     ->label('السعر للزبون')
-                    ->formatStateUsing(fn($state) => number_format((float) $state, 2) . ' د.ل'),
+                    ->formatStateUsing(fn($state) => number_format((float) $state, 3) . ' د.ل'),
                 Tables\Columns\TextColumn::make('line_total')
                     ->label('الإجمالي')
                     ->state(fn($record) => $record->quantity * $record->unit_price)
-                    ->formatStateUsing(fn($state) => number_format((float) $state, 2) . ' د.ل'),
+                    ->formatStateUsing(fn($state) => number_format((float) $state, 3) . ' د.ل'),
             ])
             ->headerActions([
                 Tables\Actions\CreateAction::make()->label('إضافة قطعة'),

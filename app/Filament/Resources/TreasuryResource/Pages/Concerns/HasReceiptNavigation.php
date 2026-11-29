@@ -39,7 +39,7 @@ trait HasReceiptNavigation
                 ->visible(fn() => $this->getRecord()->isConfirmed())
                 ->onPrint(fn() => $this->getRecord()->markPrinted())
                 ->content(fn() => view('treasury-receipt', [
-                    'receipt' => $this->getRecord()->loadMissing(['account', 'supplier', 'mechanic', 'maintenanceRecord.car.customer']),
+                    'receipt' => $this->getRecord()->loadMissing(['account', 'receiptType', 'supplier', 'mechanic', 'maintenanceRecord.car.customer']),
                     'copies' => 1,
                 ])),
 
@@ -51,7 +51,7 @@ trait HasReceiptNavigation
                 ->visible(fn() => $this->getRecord()->isConfirmed())
                 ->onPrint(fn() => $this->getRecord()->markPrinted())
                 ->content(fn() => view('treasury-receipt', [
-                    'receipt' => $this->getRecord()->loadMissing(['account', 'supplier', 'mechanic', 'maintenanceRecord.car.customer']),
+                    'receipt' => $this->getRecord()->loadMissing(['account', 'receiptType', 'supplier', 'mechanic', 'maintenanceRecord.car.customer']),
                     'copies' => 2,
                 ])),
 

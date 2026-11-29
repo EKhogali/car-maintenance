@@ -73,7 +73,7 @@ class CustomerResource extends Resource
             Tables\Columns\TextColumn::make('remaining')
                 ->label('المتبقي على الزبون')
                 ->state(fn(Customer $record) => $record->remainingTotal())
-                ->formatStateUsing(fn($state) => number_format((float) $state, 2) . ' د.ل')
+                ->formatStateUsing(fn($state) => number_format((float) $state, 3) . ' د.ل')
                 ->color(fn($state) => $state > 0 ? 'danger' : 'success')
                 ->weight('bold')
                 ->url(fn(Customer $record) => MaintenanceRecordResource::getUrl('index', [

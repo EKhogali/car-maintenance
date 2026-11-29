@@ -24,9 +24,12 @@
     $label = $cell . ' width: 26%; font-weight: bold;';
 @endphp
 <style>
+    .rcpt { direction: rtl; text-align: right; unicode-bidi: embed; }
     .rcpt .n { unicode-bidi: isolate; direction: ltr; display: inline-block; padding: 0 3px; }
+    .rcpt td, .rcpt th, .rcpt div { direction: rtl; }
+    .rcpt .n, .rcpt .ltr { direction: ltr; }
 </style>
-<div class="rcpt" style="font-family: Arial, sans-serif; direction: rtl; color: #000; font-size: 14px;" dir="rtl">
+<div class="rcpt" style="font-family: Arial, sans-serif; direction: rtl; text-align: right; color: #000; font-size: 14px;" dir="rtl" lang="ar">
 @for ($copy = 1; $copy <= $copies; $copy++)
     <div style="padding: 20px;">
 
@@ -34,7 +37,7 @@
         <div style="display:flex; align-items:center; justify-content:space-between;">
             <div style="text-align:right;">
                 <div style="font-size: 20px; font-weight: bold;">شركة أقساط لبيع السيارات</div>
-                <div style="font-size: 13px;">ذات مسؤولية محدودة</div>
+                <div style="font-size: 15px; font-weight: bold; margin-top: 2px;">ذات مسؤولية محدودة</div>
             </div>
             <img src="{{ asset('images/logo-cropped.png') }}" alt="logo" style="width:85px; height:auto;">
         </div>
@@ -60,13 +63,19 @@
 
         <table style="width: 100%; border-collapse: collapse;">
             <tr>
-                <td style="{{ $label }}">{{ $isIncome ? 'استلمنا من' : 'صُرف إلى' }}:</td>
+                <td style="{{ $label }}">{{ $isIncome ? 'استلمت من' : 'صُرف إلى' }}:</td>
                 <td style="{{ $cell }}">{{ $party }}</td>
             </tr>
             <tr>
                 <td style="{{ $label }}">الحساب:</td>
                 <td style="{{ $cell }}">{{ $receipt->account->name ?? '-' }}</td>
             </tr>
+            @if ($isIncome && $receipt->receiptType)
+                <tr>
+                    <td style="{{ $label }}">نوع القبض:</td>
+                    <td style="{{ $cell }}">{{ $receipt->receiptType->name }}</td>
+                </tr>
+            @endif
             @if ($order)
                 <tr>
                     <td style="{{ $label }}">أمر الصيانة:</td>
@@ -121,16 +130,21 @@
             </tr>
         </table>
 
-        <!-- التوقيعات: أمين الخزينة يمينا، والمستلم يسارا -->
-        <div style="display: flex; justify-content: space-between; margin-top: 45px;">
-            <div style="text-align: center;">أمين الخزينة:<br><br>____________________</div>
-            <div style="text-align: center;">المستلم:<br><br>____________________</div>
+        <!-- التوقيع: أمين الخزينة وحده على اليسار، بلا خط تحته (مساحة فارغة للتوقيع) -->
+        <div style="display: flex; justify-content: flex-end; margin-top: 40px;">
+            <div style="text-align: center; min-width: 200px; font-weight: bold; padding-bottom: 50px;">أمين الخزينة</div>
         </div>
 
-        <!-- التذييل: بيانات التواصل، وتاريخ الطباعة وعددها -->
-        <div style="border-top: 1px solid #000; padding-top: 8px; font-size: 12px; text-align: center; margin-top: 30px; line-height: 1.8;">
-            <div>www.aqssat.ly — الهواتف: <bdi class="n">0918043777</bdi> / <bdi class="n">0928043777</bdi></div>
+        <!-- التذييل: بيانات التواصل (من الإيصال الورقي للشركة)، ثم تاريخ الطباعة وعددها -->
+        <div style="border-top: 1px solid #000; padding-top: 8px; font-size: 12px; text-align: center; margin-top: 20px; line-height: 1.9;">
+            <div>العنوان: طرابلس - فرع جنزور العلوي</div>
             <div>
+                الهاتف: <bdi class="n">+218 92 804 3777</bdi> &nbsp;|&nbsp; <bdi class="n">+218 91 804 3777</bdi>
+            </div>
+            <div>
+                الموقع: <bdi class="n">www.aqssat.ly</bdi> &nbsp;|&nbsp; البريد: <bdi class="n">cars@aqssat.ly</bdi>
+            </div>
+            <div style="font-size: 11px; margin-top: 4px;">
                 تاريخ الطباعة: <bdi class="n">{{ now()->format(Fmt::DATETIME) }}</bdi>
                 — عدد مرات الطباعة: <bdi class="n">{{ $printNo }}</bdi>
                 @if ($copies > 1) — عدد النسخ: <bdi class="n">{{ $copies }}</bdi> @endif

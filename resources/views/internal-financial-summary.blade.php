@@ -82,43 +82,43 @@
         <tr>
             <td style="padding: 6px;">إجمالي الخدمات:</td>
             <td style="padding: 6px;">/</td>
-            <td style="padding: 6px;">{{ number_format($servicesTotal, 2) }}</td>
+            <td style="padding: 6px;">{{ number_format($servicesTotal, 3) }}</td>
         </tr>
         <tr>
             <td style="padding: 6px;">التخفيض:</td>
             <td style="padding: 6px;">/</td>
-            <td style="padding: 6px;">{{ number_format($discount, 2) }}</td>
+            <td style="padding: 6px;">{{ number_format($discount, 3) }}</td>
         </tr>
         <tr>
             <td style="padding: 6px;">الاجمالي بعد الخصم:</td>
             <td style="padding: 6px;">/</td>
-            <td style="padding: 6px;">{{ number_format($totalAfterDiscount, 2) }}</td>
+            <td style="padding: 6px;">{{ number_format($totalAfterDiscount, 3) }}</td>
         </tr>
         <tr>
             <td style="padding: 6px;">الفني ({{ $mechanicName ?? '-' }}) من اجمالي الخدمات </td>
             <td style="padding: 6px;">{{ number_format($mechanicPct, 2) }}%</td>
-            <td style="padding: 6px;">{{ number_format($mechanicAmount, 2) }}</td>
+            <td style="padding: 6px;">{{ number_format($mechanicAmount, 3) }}</td>
         </tr>
         <tr>
             <td style="padding: 6px;">اجمالي قطع الغيار: </td>
             <td style="padding: 6px;">/</td>
-            <td style="padding: 6px;">{{ number_format($partsTotal, 2) }}</td>
+            <td style="padding: 6px;">{{ number_format($partsTotal, 3) }}</td>
         </tr>
         <tr>
             <td style="padding: 6px;">منها تكلفة شراء القطع (داخلي):</td>
             <td style="padding: 6px;">/</td>
-            <td style="padding: 6px;">{{ number_format($partsCost, 2) }}</td>
+            <td style="padding: 6px;">{{ number_format($partsCost, 3) }}</td>
         </tr>
         <tr>
             <td style="padding: 6px;">منها الزيادة على القطع:</td>
             <td style="padding: 6px;">/</td>
-            <td style="padding: 6px;">{{ number_format($partsMarkup, 2) }}</td>
+            <td style="padding: 6px;">{{ number_format($partsMarkup, 3) }}</td>
         </tr>
         {{-- حصة المسؤول الفني (المشرف) مخفية من المطبوعات فقط، وما زالت محسوبة ومحفوظة داخليا في supervisor_amount --}}
         <tr style="font-weight: bold;">
             <td style="padding: 6px;">حصة الشركة</td>
             <td style="padding: 6px;">باقي المبلغ</td>
-            <td style="padding: 6px;">{{ number_format($companyShare, 2) }}</td>
+            <td style="padding: 6px;">{{ number_format($companyShare, 3) }}</td>
         </tr>
     </tbody>
 </table>

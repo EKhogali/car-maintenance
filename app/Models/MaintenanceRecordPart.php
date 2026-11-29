@@ -26,7 +26,7 @@ class MaintenanceRecordPart extends Model
         static::saving(function (self $usage) {
             if ($usage->cost_price !== null && $usage->cost_price !== '') {
                 $usage->markup = $usage->markup ?: 0;
-                $usage->unit_price = round((float) $usage->cost_price + (float) $usage->markup, 2);
+                $usage->unit_price = round((float) $usage->cost_price + (float) $usage->markup, 3);
             }
         });
     }

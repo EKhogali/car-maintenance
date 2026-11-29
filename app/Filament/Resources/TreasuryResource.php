@@ -3,7 +3,9 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\TreasuryResource\Pages;
+use App\Models\Account;
 use App\Models\MaintenanceRecord;
+use App\Models\ReceiptType;
 use App\Models\Treasury;
 use BezhanSalleh\FilamentShield\Contracts\HasShieldPermissions;
 use Filament\Forms;
@@ -87,7 +89,7 @@ class TreasuryResource extends Resource implements HasShieldPermissions
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
-            ->with(['account', 'maintenanceRecord.car.customer'])
+            ->with(['account', 'receiptType', 'maintenanceRecord.car.customer'])
             ->when(static::receiptType(), fn(Builder $q, $type) => $q->where('type', $type));
     }
 
@@ -118,7 +120,7 @@ class TreasuryResource extends Resource implements HasShieldPermissions
             $used += (float) ($get($f) ?: 0);
         }
 
-        $set($fields[$i + 1], round(max(0, $amount - $used), 2));
+        $set($fields[$i + 1], round(max(0, $amount - $used), 3));
         foreach (array_slice($fields, $i + 2) as $f) {
             $set($f, 0);
         }
@@ -202,14 +204,50 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                                 'income' => __('treasury.income'),
                                 'expense' => __('treasury.expense'),
                             ])
+                            ->live()
                             ->required(),
 
+                    // نوع أمر القبض (جدول جانبي قابل للزيادة من شاشة "أنواع أمر القبض").
+                    // الإيصال المضاف من داخل أمر الصيانة يأخذ "إيراد خدمة (أمر عمل)" تلقائيا.
+                    Forms\Components\Select::make('receipt_type_id')
+                        ->label('نوع أمر القبض')
+                        ->options(fn() => ReceiptType::activeFor('income')->pluck('name', 'id'))
+                        ->getOptionLabelUsing(fn($value) => ReceiptType::find($value)?->name)
+                        ->default(fn() => request()->query('maintenance_record_id') ? ReceiptType::SERVICE_REVENUE_ID : null)
+                        ->visible(fn(callable $get) => (static::receiptType() ?? $get('type')) === 'income')
+                        ->required(fn(?Treasury $record) => $record === null)
+                        ->native(false),
+
+                    // الحساب: إيصال القبض لا يقبل إلا حسابات من نوع "إيراد" في دليل الحسابات،
+                    // وإيصال الصرف لا يقبل حسابات الإيراد. إن لم يوجد الحساب يُضاف من هنا مباشرة (لمن يملك صلاحية إضافة الحسابات).
                     Forms\Components\Select::make('account_id')
                         ->label(__('treasury.account'))
-                        ->relationship('account', 'name')
+                        ->relationship('account', 'name', fn(Builder $query, callable $get) => $query
+                            ->forReceipt(static::receiptType() ?? $get('type'))
+                            ->orderBy('name'))
+                        ->getOptionLabelUsing(fn($value) => Account::find($value)?->name)
                         ->searchable()
                         ->preload()
-                        ->required(),
+                        ->required()
+                        ->helperText(fn(callable $get) => (static::receiptType() ?? $get('type')) === 'income'
+                            ? 'تظهر هنا حسابات الإيراد فقط (حسب نوع الحساب في دليل الحسابات).'
+                            : null)
+                        ->rule(fn(callable $get, ?Treasury $record) => function (string $attribute, $value, \Closure $fail) use ($get, $record) {
+                            $type = static::receiptType() ?? $get('type');
+                            // الإيصالات القديمة تبقى بحسابها كما هو ما لم يُغيَّر
+                            if ($record && (int) $record->account_id === (int) $value) {
+                                return;
+                            }
+                            if ($value && $type && ! Account::query()->forReceipt($type)->whereKey($value)->exists()) {
+                                $fail($type === 'income'
+                                    ? 'إيصال القبض يقبل حسابات الإيراد فقط.'
+                                    : 'لا يمكن استعمال حساب إيراد في إيصال الصرف.');
+                            }
+                        })
+                        ->createOptionForm(fn(callable $get) => AccountResource::fields(static::receiptType() ?? $get('type')))
+                        ->createOptionAction(fn(Forms\Components\Actions\Action $action) => $action
+                            ->modalHeading('إضافة حساب')
+                            ->visible(fn() => (bool) auth()->user()?->can('create', Account::class))),
 
                     // إيصال القبض: رقم الأمر لا يظهر كحقل؛ يُؤخذ من الرابط عند الإضافة من داخل أمر الصيانة
                     Forms\Components\Hidden::make('maintenance_record_id')
@@ -301,8 +339,8 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                         ->rule(fn(callable $get) => function (string $attribute, $value, \Closure $fail) use ($get) {
                             $sum = collect(array_keys(Treasury::PAYMENT_SPLIT))
                                 ->sum(fn($f) => (float) ($get($f) ?: 0));
-                            if (round($sum, 2) !== round((float) $value, 2)) {
-                                $fail('مجموع توزيع طرق الدفع (' . number_format($sum, 2) . ') لا يساوي المبلغ (' . number_format((float) $value, 2) . ').');
+                            if (round($sum, 3) !== round((float) $value, 3)) {
+                                $fail('مجموع توزيع طرق الدفع (' . number_format($sum, 3) . ') لا يساوي المبلغ (' . number_format((float) $value, 3) . ').');
                             }
                         })
                         ->columnSpanFull(),
@@ -337,7 +375,12 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                 ->sortable(),
 
             Tables\Columns\TextColumn::make('account.name')->label(__('treasury.account')),
-            Tables\Columns\TextColumn::make('amount')->label(__('treasury.amount')),
+            Tables\Columns\TextColumn::make('receiptType.name')
+                ->label('نوع أمر القبض')
+                ->placeholder('-')
+                ->visible(fn() => static::receiptType() !== 'expense'),
+            Tables\Columns\TextColumn::make('amount')->label(__('treasury.amount'))
+                ->formatStateUsing(fn($state) => \App\Support\Fmt::money($state)),
             Tables\Columns\TextColumn::make('type')
                 ->label(__('treasury.type'))
                 ->formatStateUsing(fn($state) => __('treasury.' . $state))
@@ -399,6 +442,12 @@ class TreasuryResource extends Resource implements HasShieldPermissions
             Tables\Filters\SelectFilter::make('status')
                 ->label('الحالة')
                 ->options(Treasury::statusLabels()),
+
+            Tables\Filters\SelectFilter::make('receipt_type_id')
+                ->label('نوع أمر القبض')
+                ->relationship('receiptType', 'name')
+                ->preload()
+                ->visible(fn() => static::receiptType() !== 'expense'),
 
             Tables\Filters\SelectFilter::make('supplier_id')
                 ->label('المورد')
@@ -468,7 +517,7 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                     ->visible(fn(Treasury $record) => $record->isConfirmed())
                     ->onPrint(fn(Treasury $record) => $record->markPrinted())
                     ->content(fn(Treasury $record) => view('treasury-receipt', [
-                        'receipt' => $record->loadMissing(['account', 'supplier', 'mechanic', 'maintenanceRecord.car.customer']),
+                        'receipt' => $record->loadMissing(['account', 'receiptType', 'supplier', 'mechanic', 'maintenanceRecord.car.customer']),
                         'copies' => 1,
                     ])),
 
@@ -481,7 +530,7 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                     ->visible(fn(Treasury $record) => $record->isConfirmed())
                     ->onPrint(fn(Treasury $record) => $record->markPrinted())
                     ->content(fn(Treasury $record) => view('treasury-receipt', [
-                        'receipt' => $record->loadMissing(['account', 'supplier', 'mechanic', 'maintenanceRecord.car.customer']),
+                        'receipt' => $record->loadMissing(['account', 'receiptType', 'supplier', 'mechanic', 'maintenanceRecord.car.customer']),
                         'copies' => 2,
                     ])),
 

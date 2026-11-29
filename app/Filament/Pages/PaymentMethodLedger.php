@@ -161,12 +161,12 @@ class PaymentMethodLedger extends Page implements HasForms
                 ->action(function () {
                     $l = $this->getLedger();
 
-                    $rows = [['', '', '', 'رصيد أول المدة', '', '', '', '', '', round($l['opening'], 2)]];
+                    $rows = [['', '', '', 'رصيد أول المدة', '', '', '', '', '', round($l['opening'], 3)]];
                     foreach ($l['lines'] as $r) {
                         $rows[] = [$r['date'], $r['receipt_id'], $r['type'], $r['party'], $r['order_id'], $r['purpose'],
-                            round($r['total'], 2), round($r['debit'], 2), round($r['credit'], 2), round($r['balance'], 2)];
+                            round($r['total'], 3), round($r['debit'], 3), round($r['credit'], 3), round($r['balance'], 3)];
                     }
-                    $rows[] = ['', '', '', 'الإجمالي / رصيد آخر المدة', '', '', '', round($l['debit'], 2), round($l['credit'], 2), round($l['closing'], 2)];
+                    $rows[] = ['', '', '', 'الإجمالي / رصيد آخر المدة', '', '', '', round($l['debit'], 3), round($l['credit'], 3), round($l['closing'], 3)];
 
                     return \App\Support\XlsxExport::download(
                         'كشف ' . $l['account']->name . ' ' . now()->format('Y-m-d His'),

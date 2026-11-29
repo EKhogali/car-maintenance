@@ -15,7 +15,7 @@
     });
     $overall = $totals['services'] + $totals['parts'];
     $pct     = $mechanic->work_pct ?? 0;   // fallback to default
-    $amount  = round($overall * $pct / 100, 2);
+    $amount  = round($overall * $pct / 100, 3);
 @endphp
 
 <div style="font-family:Arial;direction:rtl;font-size:13px;color:#000;padding:20px;">
@@ -69,25 +69,25 @@
                         {{ $rec->car->license_plate }}<br>
                         {{ $rec->car->make }} - {{ $rec->car->model }}
                     </td>
-                    <td style="padding:5px;">{{ number_format($srv,2) }}</td>
-                    <td style="padding:5px;">{{ number_format($prt,2) }}</td>
-                    <td style="padding:5px;">{{ number_format($srv+$prt,2) }}</td>
+                    <td style="padding:5px;">{{ number_format($srv, 3) }}</td>
+                    <td style="padding:5px;">{{ number_format($prt, 3) }}</td>
+                    <td style="padding:5px;">{{ number_format($srv+$prt, 3) }}</td>
                 </tr>
             @endforeach
         </tbody>
         <tfoot>
             <tr style="font-weight:bold;">
                 <td colspan="3" style="padding:6px;text-align:center;">الإجماليات</td>
-                <td style="padding:6px;">{{ number_format($totals['services'],2) }}</td>
-                <td style="padding:6px;">{{ number_format($totals['parts'],2) }}</td>
-                <td style="padding:6px;">{{ number_format($overall,2) }}</td>
+                <td style="padding:6px;">{{ number_format($totals['services'], 3) }}</td>
+                <td style="padding:6px;">{{ number_format($totals['parts'], 3) }}</td>
+                <td style="padding:6px;">{{ number_format($overall, 3) }}</td>
             </tr>
         </tfoot>
     </table>
 
     {{-- payout --}}
     <p style="margin-top:15px;"><strong>مستحق الفني ({{ $pct }}%):</strong>
-        {{ number_format($amount,2) }} د.ل
+        {{ number_format($amount, 3) }} د.ل
     </p>
 
     {{-- Footer --}}

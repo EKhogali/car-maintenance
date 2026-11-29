@@ -43,14 +43,14 @@ class EditCustomer extends EditRecord
                 ])),
 
             Actions\Action::make('paid_total')
-                ->label('إجمالي المدفوعات: ' . number_format((float) $paidTotal, 2) . ' د.ل')
+                ->label('إجمالي المدفوعات: ' . number_format((float) $paidTotal, 3) . ' د.ل')
                 ->icon('heroicon-o-banknotes')
                 ->color('gray')
                 ->outlined()
                 ->disabled(),
 
             Actions\Action::make('remaining_total')
-                ->label('المتبقي على الزبون: ' . number_format($customer->remainingTotal(), 2) . ' د.ل')
+                ->label('المتبقي على الزبون: ' . number_format($customer->remainingTotal(), 3) . ' د.ل')
                 ->icon('heroicon-o-scale')
                 ->color($customer->remainingTotal() > 0 ? 'danger' : 'success')
                 ->outlined()

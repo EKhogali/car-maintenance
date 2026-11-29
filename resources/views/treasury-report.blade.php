@@ -31,9 +31,9 @@
 
     <table style="width:100%; border-collapse:collapse; margin: 10px 0;">
         <tr>
-            <td style="{{ $cell }}"><strong>إجمالي القبض:</strong> {{ number_format($totals['income'], 2) }} د.ل ({{ $totals['income_count'] }} إيصال)</td>
-            <td style="{{ $cell }}"><strong>إجمالي الصرف:</strong> {{ number_format($totals['expense'], 2) }} د.ل ({{ $totals['expense_count'] }} إيصال)</td>
-            <td style="{{ $cell }}"><strong>الصافي:</strong> {{ number_format($totals['net'], 2) }} د.ل</td>
+            <td style="{{ $cell }}"><strong>إجمالي القبض:</strong> {{ number_format($totals['income'], 3) }} د.ل ({{ $totals['income_count'] }} إيصال)</td>
+            <td style="{{ $cell }}"><strong>إجمالي الصرف:</strong> {{ number_format($totals['expense'], 3) }} د.ل ({{ $totals['expense_count'] }} إيصال)</td>
+            <td style="{{ $cell }}"><strong>الصافي:</strong> {{ number_format($totals['net'], 3) }} د.ل</td>
         </tr>
     </table>
 
@@ -47,13 +47,13 @@
         <tr>
             <td style="{{ $cell }}">قبض</td>
             @foreach ($totals['split'] as $v)
-                <td style="{{ $cell }} text-align:center;">{{ number_format($v['income'], 2) }}</td>
+                <td style="{{ $cell }} text-align:center;">{{ number_format($v['income'], 3) }}</td>
             @endforeach
         </tr>
         <tr>
             <td style="{{ $cell }}">صرف</td>
             @foreach ($totals['split'] as $v)
-                <td style="{{ $cell }} text-align:center;">{{ number_format($v['expense'], 2) }}</td>
+                <td style="{{ $cell }} text-align:center;">{{ number_format($v['expense'], 3) }}</td>
             @endforeach
         </tr>
     </table>
@@ -88,8 +88,8 @@
                             -
                         @endif
                     </td>
-                    <td style="{{ $cell }}">{{ $row->type === 'income' ? number_format($row->amount, 2) : '' }}</td>
-                    <td style="{{ $cell }}">{{ $row->type === 'expense' ? number_format($row->amount, 2) : '' }}</td>
+                    <td style="{{ $cell }}">{{ $row->type === 'income' ? number_format($row->amount, 3) : '' }}</td>
+                    <td style="{{ $cell }}">{{ $row->type === 'expense' ? number_format($row->amount, 3) : '' }}</td>
                 </tr>
             @empty
                 <tr><td colspan="9" style="{{ $cell }} text-align:center;">لا توجد حركات مطابقة للفلاتر</td></tr>
@@ -98,8 +98,8 @@
         <tfoot>
             <tr>
                 <td colspan="7" style="{{ $cell }} text-align:left; font-weight:bold;">الإجمالي</td>
-                <td style="{{ $cell }} font-weight:bold;">{{ number_format($totals['income'], 2) }}</td>
-                <td style="{{ $cell }} font-weight:bold;">{{ number_format($totals['expense'], 2) }}</td>
+                <td style="{{ $cell }} font-weight:bold;">{{ number_format($totals['income'], 3) }}</td>
+                <td style="{{ $cell }} font-weight:bold;">{{ number_format($totals['expense'], 3) }}</td>
             </tr>
         </tfoot>
     </table>

@@ -450,7 +450,7 @@ class MaintenanceRecordResource extends Resource
 
             Tables\Columns\TextColumn::make('discount')
                 ->label('الخصم')
-                ->formatStateUsing(fn($state) => number_format($state, 2) . ' د.ل')
+                ->formatStateUsing(fn($state) => number_format($state, 3) . ' د.ل')
                 ->toggleable(),
 
             Tables\Columns\TextColumn::make('due')
@@ -468,14 +468,14 @@ class MaintenanceRecordResource extends Resource
 
             Tables\Columns\TextColumn::make('advance_payment')
                 ->label('الدفعة المقدمة')
-                ->formatStateUsing(fn($state) => number_format($state, 2) . ' د.ل')
+                ->formatStateUsing(fn($state) => number_format($state, 3) . ' د.ل')
                 ->toggleable(isToggledHiddenByDefault: true),
 
             // المتبقي على الزبون = المستحق − (الدفعة المقدمة + إيصالات القبض غير الملغاة)
             Tables\Columns\TextColumn::make('remained')
                 ->label('المتبقي على الزبون')
                 ->state(fn(MaintenanceRecord $record) => $record->remainingAmount())
-                ->formatStateUsing(fn($state) => number_format((float) $state, 2) . ' د.ل')
+                ->formatStateUsing(fn($state) => number_format((float) $state, 3) . ' د.ل')
                 ->color(fn($state) => $state > 0 ? 'danger' : 'success')
                 ->weight('bold'),
 

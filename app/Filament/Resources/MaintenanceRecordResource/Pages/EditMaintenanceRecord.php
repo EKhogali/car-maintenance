@@ -96,7 +96,7 @@ class EditMaintenanceRecord extends EditRecord
                     'paid' => $supplier->paidTotal($record->id),
                 ]));
 
-            $due = round($supplier->purchasesTotal($record->id) - $supplier->paidTotal($record->id), 2);
+            $due = round($supplier->purchasesTotal($record->id) - $supplier->paidTotal($record->id), 3);
 
             $actions[] = Actions\Action::make('pay_supplier_' . $supplier->id)
                 ->label($due > 0
@@ -124,7 +124,7 @@ class EditMaintenanceRecord extends EditRecord
                 ->modalSubmitActionLabel('إنشاء إيصال الصرف')
                 ->action(function (array $data) use ($supplier, $record) {
                     // يُعاد الحساب لحظة الضغط حتى لا يتكرر الصرف
-                    $amount = round($supplier->purchasesTotal($record->id) - $supplier->paidTotal($record->id), 2);
+                    $amount = round($supplier->purchasesTotal($record->id) - $supplier->paidTotal($record->id), 3);
                     if ($amount <= 0) {
                         Notification::make()->title('لا يوجد مبلغ متبق لهذا المورد')->warning()->send();
 

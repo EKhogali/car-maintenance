@@ -16,7 +16,7 @@ class PaymentMethodAccount extends Model
     protected $fillable = ['method', 'name', 'opening_balance', 'opening_date'];
 
     protected $casts = [
-        'opening_balance' => 'decimal:2',
+        'opening_balance' => 'decimal:3',
         'opening_date' => 'date',
     ];
 

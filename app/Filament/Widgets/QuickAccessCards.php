@@ -40,11 +40,12 @@ class QuickAccessCards extends Widget
                 [Resources\IncomeReceiptResource::class, 'إيصالات القبض', 'استلام دفعات الزبائن وطباعتها', 'heroicon-o-arrow-down-tray', fn() => Models\Treasury::where('type', 'income')->effective()->count()],
                 [Resources\ExpenseReceiptResource::class, 'إيصالات الصرف', 'المصروفات وصرف المبالغ', 'heroicon-o-arrow-up-tray', fn() => Models\Treasury::where('type', 'expense')->effective()->count()],
                 [Resources\TreasuryResource::class, 'كل حركات الخزينة', 'القبض والصرف معا في قائمة واحدة', 'heroicon-o-banknotes', null],
-                [Resources\AccountResource::class, 'الحسابات', 'حسابات الخزينة', 'heroicon-o-building-library', fn() => Models\Account::count()],
+                [Resources\AccountResource::class, 'الحسابات', 'دليل الحسابات وأرصدتها الافتتاحية', 'heroicon-o-building-library', fn() => Models\Account::count()],
                 [Resources\PaymentMethodAccountResource::class, 'الأرصدة الافتتاحية', 'أرصدة النقدي والصكوك والحوالات والبطاقات', 'heroicon-o-wallet', null],
             ]],
             'التقارير' => ['تقارير قابلة للتصفية والطباعة', 'heroicon-o-chart-bar', [
                 [Pages\FinancialReport::class, 'تقرير الخزينة', 'القبض والصرف والصافي حسب الفترة والحساب، مع الطباعة', 'heroicon-o-chart-pie', null],
+                [Pages\AccountStatement::class, 'كشف حركة حساب', 'حركة أي حساب برصيده الافتتاحي ومدينه ودائنه، مع الطباعة', 'heroicon-o-document-chart-bar', null],
                 [Pages\PaymentMethodLedger::class, 'حسابات طرق الدفع', 'الأستاذ المساعد للنقدي والصكوك والحوالات والبطاقات', 'heroicon-o-book-open', null],
                 [Pages\MechanicStatement::class, 'مستحقات الفنيين', 'المستحق والمدفوع والمطلوب لكل فني', 'heroicon-o-user-circle', null],
                 [Resources\MechanicResource::class, 'تقارير الفنيين', 'تقرير فترة لكل فني من قائمة الفنيين', 'heroicon-o-document-chart-bar', null],
