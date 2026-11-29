@@ -19,7 +19,7 @@
     $split = collect(\App\Models\Treasury::PAYMENT_SPLIT)
         ->map(fn($label, $field) => ['label' => $label, 'value' => (float) $receipt->{$field}])
         ->filter(fn($row) => $row['value'] > 0);
-    $remaining = ($isIncome && $order) ? $order->remainingAmount() : null;
+    $remaining = ($isIncome && $order && ! $order->isLegacy()) ? $order->remainingAmount() : null;
     $cell = 'padding: 7px 8px; border: 1px solid #555;';
     $label = $cell . ' width: 26%; font-weight: bold;';
 @endphp
@@ -37,7 +37,7 @@
         <div style="display:flex; align-items:center; justify-content:space-between;">
             <div style="text-align:right;">
                 <div style="font-size: 20px; font-weight: bold;">شركة أقساط لبيع السيارات</div>
-                <div style="font-size: 15px; font-weight: bold; margin-top: 2px;">ذات مسؤولية محدودة</div>
+                <div style="font-size: 16px; font-weight: bold; margin-top: 2px;">ذات مسؤولية محدودة</div>
             </div>
             <img src="{{ asset('images/logo-cropped.png') }}" alt="logo" style="width:85px; height:auto;">
         </div>

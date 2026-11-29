@@ -18,6 +18,19 @@ class CustomerResource extends Resource
 {
     protected static ?string $model = Customer::class;
 
+    // البحث العام في أعلى الشاشة: بالاسم أو الهاتف
+    protected static ?string $recordTitleAttribute = 'name';
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name', 'phone'];
+    }
+
+    public static function getGlobalSearchResultDetails(\Illuminate\Database\Eloquent\Model $record): array
+    {
+        return array_filter(['الهاتف' => $record->phone]);
+    }
+
     protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';
 
     public static function form(Form $form): Form

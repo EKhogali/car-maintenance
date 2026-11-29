@@ -67,6 +67,9 @@ return [
 
     'timezone' => env('APP_TIMEZONE', 'Africa/Tripoli'),
 
+    // بدء متابعة المتبقي على الزبائن: أوامر الصيانة قبل هذا التاريخ سُددت قبل تشغيل النظام وبلا إيصالات
+    'receivables_start_date' => env('RECEIVABLES_START_DATE', '2026-11-23'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

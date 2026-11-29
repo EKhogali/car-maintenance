@@ -21,6 +21,27 @@ class CarResource extends Resource
 {
     protected static ?string $model = Car::class;
 
+    // البحث العام في أعلى الشاشة: باللوحة أو الماركة أو الطراز أو اسم الزبون
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['license_plate', 'make', 'model', 'customer.name'];
+    }
+
+    public static function getGlobalSearchResultTitle(\Illuminate\Database\Eloquent\Model $record): string
+    {
+        return trim($record->make . ' ' . $record->model . ' — ' . $record->license_plate);
+    }
+
+    public static function getGlobalSearchResultDetails(\Illuminate\Database\Eloquent\Model $record): array
+    {
+        return array_filter(['الزبون' => $record->customer?->name]);
+    }
+
+    public static function getGlobalSearchEloquentQuery(): \Illuminate\Database\Eloquent\Builder
+    {
+        return parent::getGlobalSearchEloquentQuery()->with('customer');
+    }
+
     protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';
 
     public static function form(Form $form): Form

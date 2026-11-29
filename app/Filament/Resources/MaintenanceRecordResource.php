@@ -30,6 +30,31 @@ class MaintenanceRecordResource extends Resource
 {
     protected static ?string $model = MaintenanceRecord::class;
 
+    // البحث العام في أعلى الشاشة: برقم الأمر أو اللوحة أو اسم الزبون أو هاتفه
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['id', 'car.license_plate', 'car.customer.name', 'car.customer.phone'];
+    }
+
+    public static function getGlobalSearchResultTitle(\Illuminate\Database\Eloquent\Model $record): string
+    {
+        return 'أمر صيانة رقم ' . $record->id;
+    }
+
+    public static function getGlobalSearchResultDetails(\Illuminate\Database\Eloquent\Model $record): array
+    {
+        return array_filter([
+            'الزبون' => $record->car?->customer?->name,
+            'السيارة' => trim(($record->car?->make ?? '') . ' ' . ($record->car?->license_plate ?? '')),
+            'التاريخ' => \App\Support\Fmt::date($record->service_date),
+        ]);
+    }
+
+    public static function getGlobalSearchEloquentQuery(): \Illuminate\Database\Eloquent\Builder
+    {
+        return parent::getGlobalSearchEloquentQuery()->with('car.customer');
+    }
+
     protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';
 
     public static function form(Form $form): Form
@@ -162,8 +187,10 @@ class MaintenanceRecordResource extends Resource
                 ->numeric()
                 ->suffix('%')
                 ->helperText('تُنسخ من بيانات الفني عند اختياره، ويمكن تعديلها لهذا الأمر فقط دون أن تتأثر الأوامر الأخرى')
-                // قابلة للتعديل داخل الأمر لنفس المستخدمين المسموح لهم بزر "نسبة الفني" في الجدول
-                ->disabled(fn() => !in_array(auth()->id(), [1, 2, 3]))
+                // نسبة مئوية (45 = 45%)، قابلة للتعديل لمن يملك صلاحية edit_pct_mechanic
+                ->disabled(fn() => ! auth()->user()?->can('edit_pct_mechanic'))
+                ->minValue(0)
+                ->maxValue(100)
                 ->dehydrated(true),   // still gets saved with the record
 
             // (optional) tiny helper field – stays in Livewire only, never saved:
@@ -475,7 +502,9 @@ class MaintenanceRecordResource extends Resource
             Tables\Columns\TextColumn::make('remained')
                 ->label('المتبقي على الزبون')
                 ->state(fn(MaintenanceRecord $record) => $record->remainingAmount())
-                ->formatStateUsing(fn($state) => number_format((float) $state, 3) . ' د.ل')
+                ->formatStateUsing(fn($state, MaintenanceRecord $record) => $record->isLegacy()
+                    ? 'مسدد قبل تشغيل النظام'
+                    : number_format((float) $state, 3) . ' د.ل')
                 ->color(fn($state) => $state > 0 ? 'danger' : 'success')
                 ->weight('bold'),
 
@@ -568,7 +597,7 @@ class MaintenanceRecordResource extends Resource
                 //     ->openUrlInNewTab(),   // optional: open in a new tab
 
 
-                Tables\Actions\Action::make('edit_mechanic_pct')
+                Tables\Actions\Action::make('edit_pct_mechanic')
                     ->label('نسبة الفني')
                     ->icon('heroicon-o-pencil')
                     ->form([
@@ -587,7 +616,7 @@ class MaintenanceRecordResource extends Resource
                     })
                     ->modalHeading('نسبة الفني')
                     ->requiresConfirmation()
-                    ->visible(fn() => in_array(auth()->id(), [1, 2, 3])),
+                    ->visible(fn() => (bool) auth()->user()?->can('edit_pct_mechanic')),
 
 
                 // إضافة إيصال قبض مرتبط بهذا الأمر مباشرة

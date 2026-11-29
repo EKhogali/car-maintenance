@@ -51,7 +51,9 @@ class EditMaintenanceRecord extends EditRecord
                 ->url(fn() => CustomerResource::getUrl('edit', ['record' => $customer])),
 
             Actions\Action::make('remaining')
-                ->label('المتبقي على الزبون: ' . Fmt::money($remaining) . ' د.ل')
+                ->label($record->isLegacy()
+                    ? 'المتبقي على الزبون: مسدد قبل تشغيل النظام'
+                    : 'المتبقي على الزبون: ' . Fmt::money($remaining) . ' د.ل')
                 ->icon('heroicon-o-scale')
                 ->color($remaining > 0 ? 'danger' : 'success')
                 ->outlined()

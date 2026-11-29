@@ -60,6 +60,9 @@ class QuickAccessCards extends Widget
                 [Resources\ServiceCategoryResource::class, 'تصنيفات الخدمات', 'تجميع الخدمات في تصنيفات', 'heroicon-o-squares-2x2', null],
                 [Resources\TagResource::class, 'الوسوم', 'وسوم لتصنيف حركات الخزينة', 'heroicon-o-tag', null],
             ]],
+            'المساعدة' => ['شرح استخدام النظام خطوة بخطوة', 'heroicon-o-question-mark-circle', [
+                [Pages\UserGuide::class, 'دليل المستخدم', 'كيف تستخدم كل شاشة في النظام', 'heroicon-o-book-open', null],
+            ]],
         ];
     }
 

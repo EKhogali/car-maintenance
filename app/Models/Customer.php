@@ -38,12 +38,18 @@ class Customer extends Model
             ->whereHas('maintenanceRecord.car', fn($q) => $q->where('customer_id', $this->id));
     }
 
-    /** إجمالي المتبقي على الزبون في كل أوامره (المستحق − الدفعة المقدمة − إيصالات القبض غير الملغاة) */
+    /**
+     * إجمالي المتبقي على الزبون في كل أوامره (المستحق − الدفعة المقدمة − إيصالات القبض غير الملغاة).
+     * الأوامر القديمة (قبل تاريخ بدء المتابعة) سُددت قبل تشغيل النظام فلا تدخل في الحساب.
+     */
     public function remainingTotal(): float
     {
-        $due = (float) $this->maintenanceRecords()->sum('due');
-        $advance = (float) $this->maintenanceRecords()->sum('advance_payment');
-        $receipts = (float) $this->receiptsQuery()->effective()->sum('amount');
+        $orders = $this->maintenanceRecords()->tracked();
+        $due = (float) (clone $orders)->sum('due');
+        $advance = (float) (clone $orders)->sum('advance_payment');
+        $receipts = (float) $this->receiptsQuery()->effective()
+            ->whereHas('maintenanceRecord', fn($q) => $q->tracked())
+            ->sum('amount');
 
         return round($due - $advance - $receipts, 3);
     }

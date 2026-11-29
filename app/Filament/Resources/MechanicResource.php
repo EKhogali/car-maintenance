@@ -5,6 +5,7 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\MechanicResource\Pages;
 use App\Filament\Resources\MechanicResource\RelationManagers;
 use App\Models\Mechanic;
+use BezhanSalleh\FilamentShield\Contracts\HasShieldPermissions;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
@@ -14,11 +15,21 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Torgodly\Html2Media\Tables\Actions\Html2MediaAction as Html2MediaExportAction;
 
-class MechanicResource extends Resource
+class MechanicResource extends Resource implements HasShieldPermissions
 {
     protected static ?string $model = Mechanic::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';
+
+    /** الصلاحيات المعتادة + edit_pct (تعديل نسبة الفني داخل أمر الصيانة) => edit_pct_mechanic */
+    public static function getPermissionPrefixes(): array
+    {
+        return [
+            'view', 'view_any', 'create', 'update', 'restore', 'restore_any', 'replicate',
+            'reorder', 'delete', 'delete_any', 'force_delete', 'force_delete_any',
+            'edit_pct',
+        ];
+    }
 
     public static function form(Form $form): Form
     {
@@ -42,6 +53,8 @@ class MechanicResource extends Resource
                 ->label(__('mechanic.work_pct'))
                 ->numeric()
                 ->minValue(0)
+                ->maxValue(100)
+                ->helperText('نسبة مئوية من الخدمات بعد الخصم، مثال: 45 تعني 45%')
                 ->suffix('%')
                 ->default(0)
                 ->required(),

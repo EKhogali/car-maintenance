@@ -48,12 +48,12 @@ class MaintenanceRecord extends Model
 
         $discount = $this->discount ?? 0; // B
         $advance = $this->advance_payment ?? 0;
-        $mechanicPct = $this->mechanic_pct ?? 0; // D
+        $mechanicPct = (float) ($this->mechanic_pct ?? 0); // D: نسبة مئوية (45 = 45%)
 
         $discountedServiceTotal = max(0, $servicesTotal - $discount); // C = A - B
 
-        // E = Discounted Service Total * Mechanic Percentage
-        $mechanicAmount = round($discountedServiceTotal * $mechanicPct, 3);
+        // E = Discounted Service Total * Mechanic Percentage / 100
+        $mechanicAmount = round($discountedServiceTotal * $mechanicPct / 100, 3);
 // dd($servicesTotal, $discount, $discountedServiceTotal, $mechanicAmount);
         // G = Supervisor share from parts (10% of F)
         $supervisorFromParts = round($partsTotal * 0.10, 3)  * 0.1;
@@ -181,9 +181,30 @@ class MaintenanceRecord extends Model
         return round((float) $this->advance_payment + (float) $receipts, 3);
     }
 
-    /** المتبقي على الزبون لهذا الأمر = المستحق − المحصَّل */
+    /** تاريخ بدء متابعة المتبقي على الزبائن (الأوامر قبله سُددت قبل تشغيل النظام وبلا إيصالات) */
+    public static function receivablesStartDate(): string
+    {
+        return (string) config('app.receivables_start_date');
+    }
+
+    /** أمر قديم من قبل تشغيل النظام: يُعتبر مسددا ولا يدخل في المتبقي على الزبون */
+    public function isLegacy(): bool
+    {
+        return $this->service_date && \Illuminate\Support\Carbon::parse($this->service_date)->toDateString() < static::receivablesStartDate();
+    }
+
+    public function scopeTracked($query)
+    {
+        return $query->whereDate('service_date', '>=', static::receivablesStartDate());
+    }
+
+    /** المتبقي على الزبون لهذا الأمر = المستحق − المحصَّل (صفر للأوامر القديمة) */
     public function remainingAmount(): float
     {
+        if ($this->isLegacy()) {
+            return 0.0;
+        }
+
         return round((float) $this->due - $this->paidAmount(), 3);
     }
 
