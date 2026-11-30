@@ -31,7 +31,9 @@
 </style>
 <div class="rcpt" style="font-family: Arial, sans-serif; direction: rtl; text-align: right; color: #000; font-size: 14px;" dir="rtl" lang="ar">
 @for ($copy = 1; $copy <= $copies; $copy++)
-    <div style="padding: 20px;">
+    {{-- عند طباعة نسختين: كل نسخة بارتفاع صفحة A4 بالضبط (مكتبة الطباعة تعرض المحتوى بعرض 210mm وتقطعه كل 297mm)،
+         فتبدأ النسخة الثانية في أول الصفحة الثانية كاملة بدل أن تُقطع عند فاصل الصفحات --}}
+    <div style="padding: 20px; box-sizing: border-box; {{ $copies > 1 ? 'height: 296.5mm; overflow: hidden;' : '' }}">
 
         <!-- الرأس: اسم الشركة وتحته "ذات مسؤولية محدودة" يمينا، والشعار يسارا -->
         <div style="display:flex; align-items:center; justify-content:space-between;">
@@ -152,8 +154,5 @@
         </div>
     </div>
 
-    @if ($copy < $copies)
-        <div class="html2pdf__page-break"></div>
-    @endif
 @endfor
 </div>

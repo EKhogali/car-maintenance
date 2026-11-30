@@ -12,6 +12,17 @@ class EditCustomer extends EditRecord
 {
     protected static string $resource = CustomerResource::class;
 
+    /** أرقام وإحصائيات أوامر الزبون أعلى صفحته */
+    protected function getHeaderWidgets(): array
+    {
+        return [\App\Filament\Resources\CustomerResource\Widgets\CustomerOrderStats::class];
+    }
+
+    public function getHeaderWidgetsColumns(): int|array
+    {
+        return 1;
+    }
+
     /** أزرار ذكية أعلى صفحة الزبون: أعداد وإجماليات تنقلك مباشرة للقوائم المفلترة */
     protected function getHeaderActions(): array
     {
@@ -42,21 +53,7 @@ class EditCustomer extends EditRecord
                     'tableFilters' => ['customer' => ['customer_id' => $customer->id]],
                 ])),
 
-            Actions\Action::make('paid_total')
-                ->label('إجمالي المدفوعات: ' . number_format((float) $paidTotal, 3) . ' د.ل')
-                ->icon('heroicon-o-banknotes')
-                ->color('gray')
-                ->outlined()
-                ->disabled(),
-
-            Actions\Action::make('remaining_total')
-                ->label('المتبقي على الزبون: ' . number_format($customer->remainingTotal(), 3) . ' د.ل')
-                ->icon('heroicon-o-scale')
-                ->color($customer->remainingTotal() > 0 ? 'danger' : 'success')
-                ->outlined()
-                ->url(MaintenanceRecordResource::getUrl('index', [
-                    'tableFilters' => ['customer' => ['customer_id' => $customer->id]],
-                ])),
+            // إجمالي المدفوعات والمتبقي انتقلا إلى بطاقات الأرقام أعلى الصفحة (CustomerOrderStats)
 
             // زر "إضافة إيصال" أزيل من سجل الزبون: الإيصال يُضاف من داخل أمر الصيانة (فيرتبط به) أو من شاشة الإيصالات
 

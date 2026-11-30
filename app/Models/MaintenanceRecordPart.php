@@ -13,6 +13,7 @@ class MaintenanceRecordPart extends Model
         'maintenance_record_id',
         'part_id',
         'supplier_id',  // المورد الذي اشتُريت منه القطعة
+        'supplier_receipt_id', // إيصال الصرف الذي دُفع به ثمنها للمورد
         'part_name',
         'quantity',
         'cost_price',   // سعر التكلفة (فاتورة الشراء) - داخلي فقط، لا يظهر في المطبوعات
@@ -44,5 +45,38 @@ class MaintenanceRecordPart extends Model
     public function part()
     {
         return $this->belongsTo(Part::class);
+    }
+
+    /** إيصال الصرف الذي دُفع به ثمن هذه القطعة للمورد */
+    public function supplierReceipt()
+    {
+        return $this->belongsTo(Treasury::class, 'supplier_receipt_id');
+    }
+
+    /** مدفوع ثمنها للمورد = مرتبطة بإيصال صرف غير ملغى */
+    public function isPaidToSupplier(): bool
+    {
+        return $this->supplier_receipt_id !== null
+            && $this->supplierReceipt
+            && $this->supplierReceipt->status !== Treasury::STATUS_CANCELLED;
+    }
+
+    /** القطع غير المدفوعة للمورد (بلا إيصال، أو إيصالها ملغى) */
+    public function scopeUnpaidToSupplier($query)
+    {
+        return $query->where(fn($q) => $q->whereNull('supplier_receipt_id')
+            ->orWhereHas('supplierReceipt', fn($r) => $r->where('status', Treasury::STATUS_CANCELLED)));
+    }
+
+    /** تكلفة السطر = سعر التكلفة × الكمية */
+    public function costTotal(): float
+    {
+        return round((float) $this->quantity * (float) ($this->cost_price ?? $this->unit_price), 3);
+    }
+
+    /** إجمالي السطر للزبون = (التكلفة + الزيادة) × الكمية */
+    public function lineTotal(): float
+    {
+        return round((float) $this->quantity * (float) $this->unit_price, 3);
     }
 }

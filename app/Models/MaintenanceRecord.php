@@ -198,14 +198,36 @@ class MaintenanceRecord extends Model
         return $query->whereDate('service_date', '>=', static::receivablesStartDate());
     }
 
-    /** المتبقي على الزبون لهذا الأمر = المستحق − المحصَّل (صفر للأوامر القديمة) */
+    /** إجمالي إيصالات القبض غير الملغاة المرتبطة بهذا الأمر */
+    public function incomeReceiptsTotal(): float
+    {
+        return round((float) $this->receipts()->where('type', 'income')->effective()->sum('amount'), 3);
+    }
+
+    /**
+     * المتبقي على الزبون لهذا الأمر = إجمالي أمر العمل (المستحق) − إجمالي إيصالات القبض الخاصة بالأمر.
+     * (المستحق يُحسب في النموذج بعد طرح الخصم والدفعة المقدمة القديمة، فلا تُطرح الدفعة المقدمة مرة ثانية.)
+     * الأوامر القديمة (قبل تشغيل النظام) مسددة: المتبقي صفر.
+     */
     public function remainingAmount(): float
     {
         if ($this->isLegacy()) {
             return 0.0;
         }
 
-        return round((float) $this->due - $this->paidAmount(), 3);
+        return round((float) $this->due - $this->incomeReceiptsTotal(), 3);
+    }
+
+    /** حالة الأمر: قيد التنفيذ / مكتمل */
+    public const STATUS_IN_PROGRESS = 'in_progress';
+    public const STATUS_COMPLETED = 'completed';
+
+    public static function statusLabels(): array
+    {
+        return [
+            self::STATUS_IN_PROGRESS => 'قيد التنفيذ',
+            self::STATUS_COMPLETED => 'مكتمل',
+        ];
     }
 
     /** الموردون الذين اشتُريت منهم قطع هذا الأمر */

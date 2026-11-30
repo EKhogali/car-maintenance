@@ -7,8 +7,11 @@ use App\Filament\Resources\CustomerResource;
 use App\Filament\Resources\ExpenseReceiptResource;
 use App\Filament\Resources\IncomeReceiptResource;
 use App\Filament\Resources\MaintenanceRecordResource;
+use App\Filament\Resources\MaintenanceRecordResource\Widgets\MaintenanceRecordStats;
 use App\Models\Account;
+use App\Models\MaintenanceRecordPart;
 use App\Models\Supplier;
+use Illuminate\Support\Facades\DB;
 use App\Models\Treasury;
 use App\Support\Fmt;
 use Filament\Actions;
@@ -31,15 +34,22 @@ class EditMaintenanceRecord extends EditRecord
         return 'بيانات أمر الصيانة';
     }
 
-    /** أزرار ذكية: الزبون، المتبقي، إيصالات هذا الأمر ومجموعها، إضافة دفعة، والموردون (فاتورة وصرف) */
+    /** بطاقات الأرقام أعلى أمر العمل (قيمة العمل، المدفوع، المتبقي، الخدمات، القطع، الإيصالات...) */
+    protected function getHeaderWidgets(): array
+    {
+        return [MaintenanceRecordStats::class];
+    }
+
+    public function getHeaderWidgetsColumns(): int|array
+    {
+        return 1;
+    }
+
+    /** أزرار: الزبون، إضافة دفعة، فاتورة الزبون، والموردون (فاتورة كل مورد، ودفعة لمورد بالقطع المختارة) */
     protected function getHeaderActions(): array
     {
         $record = $this->getRecord();
         $customer = $record->car?->customer;
-        $receipts = Treasury::query()->where('maintenance_record_id', $record->id)->where('type', 'income')->effective();
-        $count = (clone $receipts)->count();
-        $paid = (float) (clone $receipts)->sum('amount');
-        $remaining = $record->remainingAmount();
 
         return [
             Actions\Action::make('go_customer')
@@ -50,26 +60,6 @@ class EditMaintenanceRecord extends EditRecord
                 ->visible(fn() => $customer && auth()->user()?->can('view_any_customer'))
                 ->url(fn() => CustomerResource::getUrl('edit', ['record' => $customer])),
 
-            Actions\Action::make('remaining')
-                ->label($record->isLegacy()
-                    ? 'المتبقي على الزبون: مسدد قبل تشغيل النظام'
-                    : 'المتبقي على الزبون: ' . Fmt::money($remaining) . ' د.ل')
-                ->icon('heroicon-o-scale')
-                ->color($remaining > 0 ? 'danger' : 'success')
-                ->outlined()
-                ->disabled(),
-
-            Actions\Action::make('receipts')
-                ->label('الإيصالات (' . Fmt::money($paid) . ' د.ل)')
-                ->badge($count)
-                ->icon('heroicon-o-receipt-percent')
-                ->color('gray')
-                ->outlined()
-                ->visible(fn() => auth()->user()?->can('view_any_treasury'))
-                ->url(IncomeReceiptResource::getUrl('index', [
-                    'tableFilters' => ['maintenance_record' => ['maintenance_record_id' => $record->id]],
-                ])),
-
             Actions\Action::make('add_payment')
                 ->label('إضافة دفعة')
                 ->icon('heroicon-o-banknotes')
@@ -77,11 +67,20 @@ class EditMaintenanceRecord extends EditRecord
                 ->visible(fn() => auth()->user()?->can('create_treasury'))
                 ->url(IncomeReceiptResource::getUrl('create', ['maintenance_record_id' => $record->id])),
 
+            // فاتورة الزبون: الأرقام التي تعطيها الشركة للزبون (أسعار البيع، بلا تكلفة الشراء)
+            PagePrintAction::make('customer_invoice')
+                ->label('فاتورة الزبون')
+                ->icon('heroicon-o-printer')
+                ->color('gray')
+                ->content(fn() => view('customer-invoice', ['record' => $this->getRecord()])),
+
+            $this->paySupplierAction(),
+
             ...$this->supplierActions(),
         ];
     }
 
-    /** لكل مورد في هذا الأمر: طباعة فاتورة المورد، وصرف قيمته من الخزينة بإيصال يحسبه النظام */
+    /** طباعة قطع الغيار المشتراة من كل مورد على حدة، بترويسة فيها بيانات أمر الصيانة */
     protected function supplierActions(): array
     {
         $record = $this->getRecord();
@@ -89,48 +88,108 @@ class EditMaintenanceRecord extends EditRecord
 
         foreach ($record->suppliers() as $supplier) {
             $actions[] = PagePrintAction::make('supplier_invoice_' . $supplier->id)
-                ->label('فاتورة المورد: ' . $supplier->name)
+                ->label('طباعة قطع المورد: ' . $supplier->name)
                 ->icon('heroicon-o-printer')
                 ->content(fn() => view('supplier-invoice', [
                     'order' => $record->loadMissing('car.customer'),
                     'supplier' => $supplier,
-                    'lines' => $record->partUsages()->with('part')->where('supplier_id', $supplier->id)->get(),
+                    'lines' => $record->partUsages()->with(['part', 'supplierReceipt'])->where('supplier_id', $supplier->id)->get(),
                     'paid' => $supplier->paidTotal($record->id),
                 ]));
+        }
 
-            $due = round($supplier->purchasesTotal($record->id) - $supplier->paidTotal($record->id), 3);
+        return $actions ? [Actions\ActionGroup::make($actions)->label('طباعة قطع الموردين')->icon('heroicon-o-building-storefront')->button()->color('gray')] : [];
+    }
 
-            $actions[] = Actions\Action::make('pay_supplier_' . $supplier->id)
-                ->label($due > 0
-                    ? 'صرف للمورد ' . $supplier->name . ': ' . Fmt::money($due) . ' د.ل'
-                    : 'المورد ' . $supplier->name . ': لا يوجد مبلغ للصرف')
-                ->icon('heroicon-o-arrow-up-tray')
-                ->color('warning')
-                ->disabled($due <= 0)
-                ->visible(fn() => auth()->user()?->can('create_treasury'))
-                ->modalHeading('صرف قيمة قطع المورد ' . $supplier->name)
-                ->modalDescription('ينشئ النظام إيصال صرف (مسودة) من الخزينة بمبلغ ' . Fmt::money($due)
-                    . ' د.ل، وهو قيمة القطع المشتراة من هذا المورد لهذا الأمر بسعر التكلفة مطروحا منها ما صُرف له سابقا. بعد ذلك تؤكد الإيصال وتطبعه.')
-                ->form([
-                    Forms\Components\Select::make('account_id')
-                        ->label('الحساب')
-                        ->options(fn() => Account::query()->orderBy('name')->pluck('name', 'id'))
-                        ->default(fn() => Account::query()->orderBy('id')->value('id'))
-                        ->required(),
-                    Forms\Components\Select::make('method')
-                        ->label('طريقة الدفع')
-                        ->options(Treasury::PAYMENT_SPLIT)
-                        ->default('cash_amount')
-                        ->required(),
-                ])
-                ->modalSubmitActionLabel('إنشاء إيصال الصرف')
-                ->action(function (array $data) use ($supplier, $record) {
-                    // يُعاد الحساب لحظة الضغط حتى لا يتكرر الصرف
-                    $amount = round($supplier->purchasesTotal($record->id) - $supplier->paidTotal($record->id), 3);
-                    if ($amount <= 0) {
-                        Notification::make()->title('لا يوجد مبلغ متبق لهذا المورد')->warning()->send();
+    /**
+     * دفعة لمورد: يختار المستخدم المورد فتظهر قطعه غير المدفوعة كخانات اختيار (كلها مختارة مسبقا)،
+     * ويظهر إجمالي تكلفة المختار. المبلغ يحسبه النظام ولا يُكتب يدويا.
+     * يُنشأ إيصال صرف (مسودة) بالمبلغ، وتُعلَّم القطع المختارة "مدفوعة للمورد" وترتبط بالإيصال.
+     */
+    protected function paySupplierAction(): Actions\Action
+    {
+        $record = $this->getRecord();
 
-                        return;
+        $unpaidLines = fn($supplierId) => $supplierId
+            ? $record->partUsages()->with('part')->where('supplier_id', $supplierId)->unpaidToSupplier()->orderBy('id')->get()
+            : collect();
+
+        $lineLabel = fn(MaintenanceRecordPart $l) => sprintf(
+            '%s — الكمية %s × %s = %s د.ل',
+            $l->part?->name ?? $l->part_name ?? 'قطعة',
+            (float) $l->quantity + 0,
+            Fmt::money($l->cost_price ?? $l->unit_price),
+            Fmt::money($l->costTotal()),
+        );
+
+        $selectedTotal = fn(?array $ids) => round((float) MaintenanceRecordPart::query()
+            ->where('maintenance_record_id', $record->id)
+            ->whereIn('id', $ids ?: [0])
+            ->unpaidToSupplier()
+            ->get()
+            ->sum(fn($l) => $l->costTotal()), 3);
+
+        return Actions\Action::make('pay_supplier')
+            ->label('دفعة لمورد')
+            ->icon('heroicon-o-arrow-up-tray')
+            ->color('warning')
+            ->visible(fn() => auth()->user()?->can('create_treasury') && $record->partUsages()->whereNotNull('supplier_id')->exists())
+            ->modalHeading('دفعة لمورد من قيمة قطع الغيار')
+            ->modalDescription('اختر المورد ثم القطع التي تريد دفع ثمنها. المبلغ = مجموع تكلفة القطع المختارة، ولا يُكتب يدويا. يُنشأ إيصال صرف (مسودة) تؤكده ثم تطبعه.')
+            ->modalWidth('2xl')
+            ->form([
+                Forms\Components\Select::make('supplier_id')
+                    ->label('المورد')
+                    ->options(fn() => $record->suppliers()->pluck('name', 'id'))
+                    ->required()
+                    ->live()
+                    ->afterStateUpdated(fn($state, callable $set) => $set('lines', $unpaidLines($state)->pluck('id')->map(fn($id) => (string) $id)->all())),
+
+                Forms\Components\CheckboxList::make('lines')
+                    ->label('قطع الغيار غير المدفوعة لهذا المورد')
+                    ->options(fn(callable $get) => $unpaidLines($get('supplier_id'))->mapWithKeys(fn($l) => [$l->id => $lineLabel($l)])->all())
+                    ->visible(fn(callable $get) => filled($get('supplier_id')))
+                    ->bulkToggleable()
+                    ->live()
+                    ->required()
+                    ->validationMessages(['required' => 'اختر قطعة واحدة على الأقل'])
+                    ->helperText(fn(callable $get) => filled($get('supplier_id')) && $unpaidLines($get('supplier_id'))->isEmpty()
+                        ? 'كل قطع هذا المورد في هذا الأمر مدفوعة.'
+                        : null),
+
+                Forms\Components\Placeholder::make('total')
+                    ->label('إجمالي التكلفة (مبلغ الدفعة)')
+                    ->content(fn(callable $get) => Fmt::money($selectedTotal($get('lines'))) . ' د.ل'),
+
+                Forms\Components\Select::make('account_id')
+                    ->label('الحساب')
+                    ->options(fn() => Account::query()->forReceipt('expense')->orderBy('name')->pluck('name', 'id'))
+                    ->searchable()
+                    ->required(),
+
+                Forms\Components\Select::make('method')
+                    ->label('طريقة الدفع')
+                    ->options(Treasury::PAYMENT_SPLIT)
+                    ->default('cash_amount')
+                    ->required(),
+            ])
+            ->modalSubmitActionLabel('دفع')
+            ->action(function (array $data) use ($record, $selectedTotal) {
+                $supplier = Supplier::findOrFail($data['supplier_id']);
+
+                $receipt = DB::transaction(function () use ($data, $record, $supplier, $selectedTotal) {
+                    // يُعاد الحساب لحظة الضغط من القطع غير المدفوعة فقط، فلا تُدفع قطعة مرتين
+                    $lines = MaintenanceRecordPart::query()
+                        ->where('maintenance_record_id', $record->id)
+                        ->where('supplier_id', $supplier->id)
+                        ->whereIn('id', $data['lines'] ?: [0])
+                        ->unpaidToSupplier()
+                        ->lockForUpdate()
+                        ->get();
+
+                    $amount = round((float) $lines->sum(fn($l) => $l->costTotal()), 3);
+                    if ($lines->isEmpty() || $amount <= 0) {
+                        return null;
                     }
 
                     $receipt = Treasury::create([
@@ -141,14 +200,23 @@ class EditMaintenanceRecord extends EditRecord
                         'amount' => $amount,
                         $data['method'] => $amount,
                         'transaction_date' => now()->toDateString(),
-                        'purpose' => 'قيمة قطع غيار لأمر الصيانة رقم ' . $record->id . ' من المورد ' . $supplier->name,
+                        'purpose' => 'قيمة قطع غيار لأمر الصيانة رقم ' . $record->id . ' من المورد ' . $supplier->name
+                            . ' (' . $lines->map(fn($l) => $l->part?->name ?? $l->part_name)->filter()->implode('، ') . ')',
                     ]);
 
-                    Notification::make()->title('أُنشئ إيصال الصرف رقم ' . $receipt->id . '، أكّده ثم اطبعه')->success()->send();
-                    $this->redirect(ExpenseReceiptResource::getUrl('view', ['record' => $receipt]));
-                });
-        }
+                    MaintenanceRecordPart::whereIn('id', $lines->pluck('id'))->update(['supplier_receipt_id' => $receipt->id]);
 
-        return $actions ? [Actions\ActionGroup::make($actions)->label('الموردون')->icon('heroicon-o-building-storefront')->button()->color('gray')] : [];
+                    return $receipt;
+                });
+
+                if (! $receipt) {
+                    Notification::make()->title('لا توجد قطع غير مدفوعة في اختيارك')->warning()->send();
+
+                    return;
+                }
+
+                Notification::make()->title('أُنشئ إيصال الصرف رقم ' . $receipt->id . '، أكّده ثم اطبعه')->success()->send();
+                $this->redirect(ExpenseReceiptResource::getUrl('view', ['record' => $receipt]));
+            });
     }
 }

@@ -201,6 +201,14 @@ class MaintenanceRecordResource extends Resource
                 ->default(now())
                 ->label(__('maintenance.service_date')),
 
+            // حالة الأمر (للإحصائيات في صفحة الزبون): الأوامر الجديدة "قيد التنفيذ" حتى يُعلَّم الأمر مكتملا
+            Forms\Components\Select::make('status')
+                ->label('حالة الأمر')
+                ->options(\App\Models\MaintenanceRecord::statusLabels())
+                ->default(\App\Models\MaintenanceRecord::STATUS_IN_PROGRESS)
+                ->selectablePlaceholder(false)
+                ->required(),
+
             Forms\Components\Select::make('payment_method')
                 ->required()
                 ->options([
@@ -459,6 +467,13 @@ class MaintenanceRecordResource extends Resource
                 ->date()
                 ->toggleable(),
 
+            Tables\Columns\TextColumn::make('status')
+                ->label('حالة الأمر')
+                ->badge()
+                ->formatStateUsing(fn($state) => \App\Models\MaintenanceRecord::statusLabels()[$state] ?? $state)
+                ->color(fn($state) => $state === \App\Models\MaintenanceRecord::STATUS_COMPLETED ? 'success' : 'warning')
+                ->toggleable(),
+
             Tables\Columns\TextColumn::make('payment_method')
                 ->label(__('maintenance.payment_method'))
                 ->sortable()
@@ -532,6 +547,9 @@ class MaintenanceRecordResource extends Resource
         ])
 
             ->filters([
+                Tables\Filters\SelectFilter::make('status')
+                    ->label('حالة الأمر')
+                    ->options(\App\Models\MaintenanceRecord::statusLabels()),
                 Tables\Filters\Filter::make('due')
                     ->label(__('maintenance.filter.due'))
                     ->query(fn($query) => $query->whereDate('next_due_date', '<=', now())),

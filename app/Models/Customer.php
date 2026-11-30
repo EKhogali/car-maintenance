@@ -39,18 +39,47 @@ class Customer extends Model
     }
 
     /**
-     * إجمالي المتبقي على الزبون في كل أوامره (المستحق − الدفعة المقدمة − إيصالات القبض غير الملغاة).
+     * إجمالي المتبقي على الزبون في كل أوامره = مجموع المستحق − إيصالات القبض غير الملغاة المرتبطة بها
+     * (نفس تعريف المتبقي داخل أمر العمل؛ المستحق محسوب أصلا بعد الخصم والدفعة المقدمة القديمة).
      * الأوامر القديمة (قبل تاريخ بدء المتابعة) سُددت قبل تشغيل النظام فلا تدخل في الحساب.
      */
     public function remainingTotal(): float
     {
-        $orders = $this->maintenanceRecords()->tracked();
-        $due = (float) (clone $orders)->sum('due');
-        $advance = (float) (clone $orders)->sum('advance_payment');
+        $due = (float) $this->maintenanceRecords()->tracked()->sum('due');
         $receipts = (float) $this->receiptsQuery()->effective()
             ->whereHas('maintenanceRecord', fn($q) => $q->tracked())
             ->sum('amount');
 
-        return round($due - $advance - $receipts, 3);
+        return round($due - $receipts, 3);
+    }
+
+    /** أرقام وإحصائيات أوامر الزبون: القيمة الكلية والمدفوع والمتبقي، وعدد المكتمل/غير المكتمل والخالص/غير الخالص */
+    public function orderStats(): array
+    {
+        $orders = $this->maintenanceRecords()->get();
+        $receipts = $this->receiptsQuery()->effective()
+            ->selectRaw('maintenance_record_id, SUM(amount) as total')
+            ->groupBy('maintenance_record_id')
+            ->pluck('total', 'maintenance_record_id');
+
+        $settled = 0;
+        foreach ($orders as $order) {
+            $remaining = $order->isLegacy() ? 0 : round((float) $order->due - (float) ($receipts[$order->id] ?? 0), 3);
+            if ($remaining <= 0) {
+                $settled++;
+            }
+        }
+        $completed = $orders->where('status', MaintenanceRecord::STATUS_COMPLETED)->count();
+
+        return [
+            'count' => $orders->count(),
+            'total' => round((float) $orders->sum('due'), 3),
+            'paid' => round((float) $receipts->sum(), 3),
+            'remaining' => $this->remainingTotal(),
+            'completed' => $completed,
+            'in_progress' => $orders->count() - $completed,
+            'settled' => $settled,
+            'unsettled' => $orders->count() - $settled,
+        ];
     }
 }

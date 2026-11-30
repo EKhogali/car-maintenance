@@ -68,14 +68,16 @@ class MaintenanceRecordPartResource extends Resource
                 ->createOptionModalHeading('إضافة قطعة غيار جديدة')
                 ->required(),
 
-            // المورد الذي اشتُريت منه القطعة؛ يمكن اختيار مورد موجود أو إضافة مورد جديد على الطاير
-            Forms\Components\Select::make('supplier_id')
-                ->label('المورد')
-                ->relationship('supplier', 'name')
-                ->searchable()
-                ->preload()
-                ->createOptionForm(\App\Filament\Resources\SupplierResource::fields())
-                ->createOptionModalHeading('إضافة مورد جديد'),
+            // الترتيب المعتمد: قيمة القطعة (تكلفتها) ← الكمية ← المورد ← قيمة الشركة المضافة ← الإجماليان (للقراءة فقط)
+            Forms\Components\TextInput::make('cost_price')
+                ->label('قيمة قطعة الغيار (التكلفة للوحدة) - داخلي')
+                ->helperText('تكلفة القطعة = قيمتها في فاتورة الشراء. لا تظهر للزبون')
+                ->numeric()
+                ->minValue(0)
+                ->prefix('د.ل')
+                ->required()
+                ->live(onBlur: true)
+                ->afterStateUpdated(fn(callable $get, callable $set) => $recalc($get, $set)),
 
             Forms\Components\TextInput::make('quantity')
                 ->label('الكمية')
@@ -85,18 +87,17 @@ class MaintenanceRecordPartResource extends Resource
                 ->live(onBlur: true)
                 ->required(),
 
-            Forms\Components\TextInput::make('cost_price')
-                ->label('سعر التكلفة (فاتورة الشراء) - داخلي')
-                ->helperText('لا يظهر للزبون ولا في المطبوعات')
-                ->numeric()
-                ->minValue(0)
-                ->prefix('د.ل')
-                ->required()
-                ->live(onBlur: true)
-                ->afterStateUpdated(fn(callable $get, callable $set) => $recalc($get, $set)),
+            // المورد من جدول الموردين، مع إضافة مورد جديد على الطاير من نفس الواجهة
+            Forms\Components\Select::make('supplier_id')
+                ->label('المورد')
+                ->relationship('supplier', 'name')
+                ->searchable()
+                ->preload()
+                ->createOptionForm(\App\Filament\Resources\SupplierResource::fields())
+                ->createOptionModalHeading('إضافة مورد جديد'),
 
             Forms\Components\TextInput::make('markup')
-                ->label('قيمة الزيادة للوحدة (أتعاب الشراء)')
+                ->label('القيمة التي تضيفها الشركة على القطعة (للوحدة)')
                 ->numeric()
                 ->minValue(0)
                 ->default(0)
@@ -104,17 +105,15 @@ class MaintenanceRecordPartResource extends Resource
                 ->live(onBlur: true)
                 ->afterStateUpdated(fn(callable $get, callable $set) => $recalc($get, $set)),
 
-            Forms\Components\TextInput::make('unit_price')
-                ->label('السعر للزبون (للوحدة)')
-                ->helperText('يُحسب تلقائيا = التكلفة + الزيادة')
-                ->numeric()
-                ->prefix('د.ل')
-                ->disabled()
-                ->dehydrated(),
+            Forms\Components\Hidden::make('unit_price')->dehydrated(),
+
+            Forms\Components\Placeholder::make('cost_total_preview')
+                ->label('إجمالي التكلفة (التكلفة × العدد)')
+                ->content(fn(callable $get) => \App\Support\Fmt::money((float) ($get('quantity') ?: 0) * (float) ($get('cost_price') ?: 0)) . ' د.ل'),
 
             Forms\Components\Placeholder::make('line_total_preview')
-                ->label('إجمالي السطر للزبون (الكمية × السعر)')
-                ->content(fn(callable $get) => \App\Support\Fmt::money((float) ($get('quantity') ?: 0) * (float) ($get('unit_price') ?: 0)) . ' د.ل'),
+                ->label('الإجمالي للزبون ((التكلفة + القيمة المضافة) × العدد)')
+                ->content(fn(callable $get) => \App\Support\Fmt::money((float) ($get('quantity') ?: 0) * ((float) ($get('cost_price') ?: 0) + (float) ($get('markup') ?: 0))) . ' د.ل'),
         ];
     }
 

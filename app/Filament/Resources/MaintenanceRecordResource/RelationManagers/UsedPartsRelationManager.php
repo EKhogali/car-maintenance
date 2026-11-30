@@ -42,31 +42,45 @@ class UsedPartsRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('part.name')->label('القطعة'),
                 Tables\Columns\TextColumn::make('supplier.name')->label('المورد')->placeholder('-')
                     ->url(fn($record) => $record->supplier_id ? \App\Filament\Resources\SupplierResource::getUrl('edit', ['record' => $record->supplier_id]) : null),
-                Tables\Columns\TextColumn::make('quantity')->label('الكمية'),
                 Tables\Columns\TextColumn::make('cost_price')
-                    ->label('التكلفة (داخلي)')
+                    ->label('التكلفة للوحدة (داخلي)')
                     ->formatStateUsing(fn($state) => number_format((float) $state, 3) . ' د.ل'),
+                Tables\Columns\TextColumn::make('quantity')->label('الكمية'),
                 Tables\Columns\TextColumn::make('markup')
-                    ->label('الزيادة')
+                    ->label('القيمة المضافة للوحدة')
                     ->formatStateUsing(fn($state) => number_format((float) $state, 3) . ' د.ل'),
-                Tables\Columns\TextColumn::make('unit_price')
-                    ->label('السعر للزبون')
+                Tables\Columns\TextColumn::make('cost_total')
+                    ->label('إجمالي التكلفة')
+                    ->state(fn($record) => $record->costTotal())
                     ->formatStateUsing(fn($state) => number_format((float) $state, 3) . ' د.ل'),
                 Tables\Columns\TextColumn::make('line_total')
-                    ->label('الإجمالي')
-                    ->state(fn($record) => $record->quantity * $record->unit_price)
+                    ->label('الإجمالي للزبون')
+                    ->state(fn($record) => $record->lineTotal())
                     ->formatStateUsing(fn($state) => number_format((float) $state, 3) . ' د.ل'),
+                // للقراءة فقط: تُعلَّم تلقائيا عند "دفعة لمورد"، وتُلغى العلامة إن أُلغي إيصال الصرف
+                Tables\Columns\CheckboxColumn::make('paid_to_supplier')
+                    ->label('مدفوع للمورد')
+                    ->state(fn($record) => $record->isPaidToSupplier())
+                    ->disabled()
+                    ->tooltip(fn($record) => $record->isPaidToSupplier() ? 'إيصال الصرف رقم ' . $record->supplier_receipt_id : 'لم يُدفع ثمنها للمورد بعد'),
             ])
+            ->modifyQueryUsing(fn($query) => $query->with(['part', 'supplier', 'supplierReceipt']))
             ->headerActions([
-                Tables\Actions\CreateAction::make()->label('إضافة قطعة'),
+                Tables\Actions\CreateAction::make()->label('إضافة قطعة')
+                    ->after(fn($livewire) => $livewire->dispatch('refreshOrderStats')),
             ])
             ->actions([
-                Tables\Actions\EditAction::make(),
+                // القطعة المدفوعة للمورد لا تُعدَّل ولا تُلغى (حتى لا يختلف مبلغ إيصال الصرف عن قطعه)
+                Tables\Actions\EditAction::make()
+                    ->hidden(fn($record) => $record->isPaidToSupplier())
+                    ->after(fn($livewire) => $livewire->dispatch('refreshOrderStats')),
                 // استثناء من منع الحذف: إزالة سطر قطعة خاطئ (بصلاحية حذف قطع الأوامر)، ويُسجَّل في سجل النظام
                 Tables\Actions\DeleteAction::make()
                     ->label('إلغاء القطعة')
+                    ->hidden(fn($record) => $record->isPaidToSupplier())
                     ->modalHeading('إلغاء قطعة الغيار من أمر الصيانة')
-                    ->modalDescription('ستُزال القطعة من هذا الأمر ويُعاد حساب الإجمالي، ويُسجَّل ذلك باسمك. هل أنت متأكد؟'),
+                    ->modalDescription('ستُزال القطعة من هذا الأمر ويُعاد حساب الإجمالي، ويُسجَّل ذلك باسمك. هل أنت متأكد؟')
+                    ->after(fn($livewire) => $livewire->dispatch('refreshOrderStats')),
             ])
             ->emptyStateHeading('لا توجد قطع غيار في هذا الأمر');
     }

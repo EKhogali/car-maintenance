@@ -119,6 +119,7 @@ class CustomerResource extends Resource
     {
         return [
         CarRelationManager::class,
+        RelationManagers\MaintenanceRecordsRelationManager::class,
     ];
     }
 

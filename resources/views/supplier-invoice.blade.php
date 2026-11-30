@@ -35,6 +35,7 @@
                 <th style="{{ $head }}">الكمية</th>
                 <th style="{{ $head }}">سعر الوحدة (التكلفة)</th>
                 <th style="{{ $head }}">الإجمالي</th>
+                <th style="{{ $head }}">مدفوع للمورد</th>
             </tr>
         </thead>
         <tbody>
@@ -46,6 +47,7 @@
                     <td style="{{ $cell }}"><bdi>{{ $line->quantity }}</bdi></td>
                     <td style="{{ $cell }}"><bdi>{{ Fmt::money($price) }}</bdi></td>
                     <td style="{{ $cell }}"><bdi>{{ Fmt::money($price * $line->quantity) }}</bdi></td>
+                    <td style="{{ $cell }}">{{ $line->isPaidToSupplier() ? "☑ نعم (إيصال " . $line->supplier_receipt_id . ")" : "☐ لا" }}</td>
                 </tr>
             @endforeach
         </tbody>
