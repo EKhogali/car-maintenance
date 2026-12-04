@@ -59,6 +59,25 @@ class Treasury extends Model
         ];
     }
 
+    /**
+     * الحساب الذي يفرضه النظام من الإعدادات العامة (بلا تدخل المستخدم):
+     * إذن صرف لمورد = مصروفات قطع الغيار، إذن صرف لفني = صرف مستحقات الفنيين، أمر قبض من أمر صيانة = إيرادات الخدمات.
+     */
+    public static function lockedAccountId(?string $type, $supplierId, $mechanicId, $orderId): ?int
+    {
+        if ($type === 'expense' && $supplierId) {
+            return Setting::partsExpenseAccountId();
+        }
+        if ($type === 'expense' && $mechanicId) {
+            return Setting::mechanicPayoutAccountId();
+        }
+        if ($type === 'income' && $orderId) {
+            return Setting::serviceRevenueAccountId();
+        }
+
+        return null;
+    }
+
     public function account()
     {
         return $this->belongsTo(Account::class);
@@ -155,7 +174,7 @@ class Treasury extends Model
     {
         // إذن الصرف لمورد: الحساب هو حساب مصروفات قطع الغيار من الإعدادات العامة دائما، بلا تدخل من المستخدم
         static::saving(function ($treasury) {
-            if ($treasury->type === 'expense' && $treasury->supplier_id && ($acc = Setting::partsExpenseAccountId())) {
+            if ($acc = static::lockedAccountId($treasury->type, $treasury->supplier_id, $treasury->mechanic_id, $treasury->maintenance_record_id)) {
                 $treasury->account_id = $acc;
             }
         });

@@ -48,6 +48,7 @@ class MaintenanceRecordStats extends StatsOverviewWidget
         $expenseCount = (clone $expense)->count();
         $expenseTotal = round((float) (clone $expense)->sum('amount'), 3);
         $remaining = $order->remainingAmount();
+        $accrual = $order->mechanicAccrual;
         $servicesTotal = round((float) $order->services()->sum('price'), 3);
         $partsTotal = round((float) $order->partUsages()->get()->sum(fn($p) => $p->quantity * $p->unit_price), 3);
         $canSeeReceipts = (bool) auth()->user()?->can('view_any_treasury');
@@ -90,6 +91,15 @@ class MaintenanceRecordStats extends StatsOverviewWidget
             Stat::make('إجمالي قطع الغيار', Fmt::money($partsTotal) . ' د.ل')
                 ->description($order->partUsages()->count() . ' سطر — بسعر الزبون')
                 ->color('gray'),
+            // استحقاق الفني: لا يستحق أتعابه قبل أن يغطي المحصَّل نصيبه، وتاريخه = تاريخ أمر القبض الذي غطّاه
+            Stat::make('استحقاق الفني', $accrual ? Fmt::money($accrual->amount) . ' د.ل' : ($order->mechanic_id ? 'لم يستحق بعد' : 'لا فني'))
+                ->description($accrual
+                    ? 'بتاريخ ' . Fmt::date($accrual->accrued_on) . ' (نصيبه ' . Fmt::money($order->mechanic_amount) . ' د.ل)'
+                    : ($order->mechanic_id ? 'نصيبه ' . Fmt::money($order->mechanic_amount) . ' د.ل ولم يغطّه المحصَّل بعد' : ''))
+                ->color($accrual ? 'success' : 'gray'),
+            Stat::make('حالة الإقفال', $order->isClosed() ? 'مقفل' : 'مفتوح')
+                ->description($order->isClosed() ? 'أُقفل بتاريخ ' . Fmt::date($order->closed_at) : 'يمكن التعديل وإعادة الاحتساب')
+                ->color($order->isClosed() ? 'danger' : 'info'),
             Stat::make('الخصم المكتسب من الموردين', Fmt::money($order->earned_discount) . ' د.ل')
                 ->description('إيراد للشركة، لا يغيّر قيمة القطع ولا ما يدفعه الزبون')
                 ->color('success'),

@@ -127,12 +127,20 @@ class TreasuryResource extends Resource implements HasShieldPermissions
         }
     }
 
-    /** هل الحساب مقفل على حساب مصروفات قطع الغيار؟ (إذن صرف لمورد وفي الإعدادات حساب محدد) */
+    /** الحساب الذي يفرضه النظام من الإعدادات العامة في هذا الإيصال (أو null إن كان الاختيار حرا) */
+    public static function lockedAccount(callable $get): ?int
+    {
+        return Treasury::lockedAccountId(
+            static::receiptType() ?? $get('type'),
+            $get('supplier_id'),
+            $get('mechanic_id'),
+            $get('maintenance_record_id'),
+        );
+    }
+
     public static function lockedToPartsAccount(callable $get): bool
     {
-        return (static::receiptType() ?? $get('type')) === 'expense'
-            && filled($get('supplier_id'))
-            && Setting::partsExpenseAccountId() !== null;
+        return static::lockedAccount($get) !== null;
     }
 
     public static function maintenanceRecordLabel(?MaintenanceRecord $r): ?string
@@ -218,14 +226,12 @@ class TreasuryResource extends Resource implements HasShieldPermissions
 
                     // نوع أمر القبض (جدول جانبي قابل للزيادة من شاشة "أنواع أمر القبض").
                     // الإيصال المضاف من داخل أمر الصيانة يأخذ "إيراد خدمة (أمر عمل)" تلقائيا.
-                    Forms\Components\Select::make('receipt_type_id')
-                        ->label('نوع أمر القبض')
-                        ->options(fn() => ReceiptType::activeFor('income')->pluck('name', 'id'))
-                        ->getOptionLabelUsing(fn($value) => ReceiptType::find($value)?->name)
-                        ->default(fn() => request()->query('maintenance_record_id') ? ReceiptType::SERVICE_REVENUE_ID : null)
-                        ->visible(fn(callable $get) => (static::receiptType() ?? $get('type')) === 'income')
-                        ->required(fn(?Treasury $record) => $record === null)
-                        ->native(false),
+                    // الحقل مخفي: من أمر الصيانة "إيراد خدمة"، وغير ذلك "إيرادات أخرى"
+                    Forms\Components\Hidden::make('receipt_type_id')
+                        ->default(fn() => request()->query('maintenance_record_id')
+                            ? ReceiptType::SERVICE_REVENUE_ID
+                            : (ReceiptType::where('name', 'إيرادات أخرى')->value('id') ?? ReceiptType::SERVICE_REVENUE_ID))
+                        ->visible(fn(callable $get) => (static::receiptType() ?? $get('type')) === 'income'),
 
                     // الحساب: أمر القبض لا يقبل إلا حسابات من نوع "إيراد" في دليل الحسابات،
                     // وإذن الصرف لا يقبل حسابات الإيراد. إن لم يوجد الحساب يُضاف من هنا مباشرة (لمن يملك صلاحية إضافة الحسابات).
@@ -241,8 +247,12 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                         // الصرف لمورد: الحساب تلقائي (مصروفات قطع الغيار من الإعدادات العامة) وغير قابل للتعديل
                         ->disabled(fn(callable $get) => static::lockedToPartsAccount($get))
                         ->dehydrated(true)
+                        ->default(fn() => static::lockedAccount(fn($k) => match ($k) {
+                            'type' => static::receiptType(),
+                            default => request()->query($k),
+                        }))
                         ->helperText(fn(callable $get) => static::lockedToPartsAccount($get)
-                            ? 'حساب مصروفات قطع الغيار (من الإعدادات العامة) ولا يمكن تغييره عند الصرف لمورد.'
+                            ? 'الحساب يحدده النظام تلقائيا من الإعدادات العامة ولا يمكن تغييره (إيرادات الخدمات / مصروفات قطع الغيار / مستحقات الفنيين).'
                             : ((static::receiptType() ?? $get('type')) === 'income'
                                 ? 'تظهر هنا حسابات الإيراد فقط (حسب نوع الحساب في دليل الحسابات).'
                                 : null))
@@ -333,17 +343,25 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                         ->searchable()
                         ->preload()
                         ->default(fn() => request()->query('mechanic_id'))
+                        ->live()
+                        ->afterStateUpdated(function ($state, callable $set, callable $get) {
+                            // اختيار فني (بلا مورد) يثبّت حساب صرف مستحقات الفنيين تلقائيا
+                            if (filled($state) && blank($get('supplier_id')) && ($acc = Setting::mechanicPayoutAccountId())) {
+                                $set('account_id', $acc);
+                            }
+                        })
                         ->visible(fn() => static::receiptType() !== 'income'),
 
                     // "وذلك عن": سبب القيمة، يظهر في الإيصال المطبوع تحت التفقيط
                     Forms\Components\TextInput::make('purpose')
                         ->label('وذلك عن')
+                        // من أمر الصيانة: "إيرادات خدمة صيانة" مع إمكانية تعديل النص
+                        ->default(fn() => (static::receiptType() === 'income' && request()->query('maintenance_record_id')) ? 'إيرادات خدمة صيانة' : null)
                         ->placeholder('مثال: دفعة من قيمة صيانة السيارة / ثمن قطع غيار')
                         ->required()
                         ->maxLength(255)
                         ->columnSpanFull(),
 
-                    Forms\Components\TextInput::make('reference')->label(__('treasury.reference')),
                     Forms\Components\Textarea::make('note')->label(__('treasury.note'))->columnSpanFull(),
                 ]),
 

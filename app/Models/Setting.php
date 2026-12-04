@@ -12,6 +12,8 @@ class Setting extends Model
 
     public const PARTS_EXPENSE_ACCOUNT = 'parts_expense_account_id';
     public const EARNED_DISCOUNT_ACCOUNT = 'earned_discount_account_id';
+    public const SERVICE_REVENUE_ACCOUNT = 'service_revenue_account_id';
+    public const MECHANIC_PAYOUT_ACCOUNT = 'mechanic_payout_account_id';
 
     public static function get(string $key, $default = null)
     {
@@ -38,6 +40,22 @@ class Setting extends Model
     public static function earnedDiscountAccountId(): ?int
     {
         $v = static::get(self::EARNED_DISCOUNT_ACCOUNT);
+
+        return $v ? (int) $v : null;
+    }
+
+    /** حساب إيرادات الخدمات: يُختار تلقائيا في أمر القبض المضاف من أمر الصيانة */
+    public static function serviceRevenueAccountId(): ?int
+    {
+        $v = static::get(self::SERVICE_REVENUE_ACCOUNT);
+
+        return $v ? (int) $v : null;
+    }
+
+    /** حساب صرف مستحقات الفنيين: يُختار تلقائيا في إذن الصرف للفني */
+    public static function mechanicPayoutAccountId(): ?int
+    {
+        $v = static::get(self::MECHANIC_PAYOUT_ACCOUNT);
 
         return $v ? (int) $v : null;
     }

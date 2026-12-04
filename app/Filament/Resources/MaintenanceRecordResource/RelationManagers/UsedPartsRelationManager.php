@@ -22,9 +22,10 @@ class UsedPartsRelationManager extends RelationManager
 
     protected static ?string $pluralModelLabel = 'قطع الغيار';
 
+    // الأمر المقفل: الجدول للعرض فقط
     public function isReadOnly(): bool
     {
-        return false;
+        return (bool) $this->getOwnerRecord()->isClosed();
     }
 
     public function form(Form $form): Form

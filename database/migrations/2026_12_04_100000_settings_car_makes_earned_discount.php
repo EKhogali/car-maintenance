@@ -117,6 +117,7 @@ return new class extends Migration {
         }
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
+        \Illuminate\Support\Facades\Cache::forget('settings.all');
     }
 
     public function down(): void

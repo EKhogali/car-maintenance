@@ -60,7 +60,7 @@ class MaintenanceRecordResource extends Resource
     public static function form(Form $form): Form
     {
 
-        return $form->schema([
+        return $form->disabled(fn($record) => $record?->isClosed())->schema([
             Forms\Components\Section::make(__('car.plural_label'))
                 ->schema([
                     Forms\Components\Select::make('car_id')
@@ -251,8 +251,7 @@ class MaintenanceRecordResource extends Resource
                         ->default(0)
                         ->prefix('د.ل'),
                 ])
-                ->columns(2)
-                ->collapsible(),
+                ->columns(2),
 
             Forms\Components\DatePicker::make('next_due_date')
                 ->label(__('maintenance.next_due_date'))

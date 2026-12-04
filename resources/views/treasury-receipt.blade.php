@@ -109,12 +109,6 @@
                 <td style="{{ $label }}">وذلك عن:</td>
                 <td style="{{ $cell }}">{{ $receipt->purpose ?: ($receipt->note ?: '-') }}</td>
             </tr>
-            @if (filled($receipt->reference))
-                <tr>
-                    <td style="{{ $label }}">المرجع:</td>
-                    <td style="{{ $cell }}">{{ $receipt->reference }}</td>
-                </tr>
-            @endif
         </table>
 
         <!-- طريقة الدفع -->

@@ -93,6 +93,88 @@ class EditMaintenanceRecord extends EditRecord
                 ->color('gray')
                 ->content(fn() => view('customer-invoice', ['record' => $this->getRecord()])),
 
+            // الخصم المكتسب: خصم يقدمه المورد على فاتورة القطع (يُحمَّل على حساب الخصم المكتسب ويظهر ضمن الإيرادات)
+            Actions\Action::make('earned_discount')
+                ->label('إضافة خصم مكتسب')
+                ->icon('heroicon-o-receipt-percent')
+                ->color('success')
+                ->visible(fn() => ! $record->isClosed())
+                ->modalHeading('خصم مكتسب من المورد')
+                ->modalDescription('مثال: فاتورة القطع من المورد 1500 وقدّم المورد خصما 100: تبقى القطع 1500 كما هي، ويُثبَّت الخصم 100 كإيراد مكتسب.')
+                ->fillForm(fn() => [
+                    'supplier_id' => $record->earned_discount_supplier_id,
+                    'amount' => (float) $record->earned_discount ?: null,
+                ])
+                ->form([
+                    Forms\Components\Select::make('supplier_id')
+                        ->label('المورد')
+                        ->options(fn() => Supplier::orderBy('name')->pluck('name', 'id'))
+                        ->searchable()
+                        ->required(),
+                    Forms\Components\TextInput::make('amount')
+                        ->label('قيمة الخصم المكتسب')
+                        ->numeric()
+                        ->minValue(0)
+                        ->prefix('د.ل')
+                        ->required(),
+                ])
+                ->action(function (array $data) use ($record) {
+                    $record->update([
+                        'earned_discount' => $data['amount'],
+                        'earned_discount_supplier_id' => $data['supplier_id'],
+                    ]);
+                    Notification::make()->title('سُجّل الخصم المكتسب')->success()->send();
+                    $this->refreshFormData(['earned_discount', 'earned_discount_supplier_id']);
+                    $this->dispatch('refreshOrderStats');
+                }),
+
+            // احتساب / إعادة احتساب أتعاب الفني واستحقاقه (يتم تلقائيا أيضا عند كل تغيير؛ الزر لإعادة الاحتساب بعد تغيير النسبة مثلا)
+            Actions\Action::make('recompute_accrual')
+                ->label('احتساب استحقاق الفني')
+                ->icon('heroicon-o-calculator')
+                ->color('gray')
+                ->visible(fn() => $record->mechanic_id && ! $record->isClosed())
+                ->requiresConfirmation()
+                ->modalHeading('احتساب / إعادة احتساب استحقاق الفني')
+                ->modalDescription('تُعاد أتعاب الفني من الخدمات والخصم والنسبة الحالية، ويُثبَّت الاستحقاق بتاريخ أمر القبض الذي غطّى نصيبه (أو يُلغى إن لم يعد مغطّى).')
+                ->action(function () use ($record) {
+                    $accrual = $record->refresh()->recomputeMechanicAccrual();
+                    Notification::make()
+                        ->title($accrual ? 'استحق الفني ' . Fmt::money($accrual->amount) . ' د.ل بتاريخ ' . Fmt::date($accrual->accrued_on) : 'لم يستحق الفني بعد: المحصَّل لا يغطي نصيبه')
+                        ->success()->send();
+                    $this->refreshFormData(['mechanic_pct']);
+                    $this->dispatch('refreshOrderStats');
+                }),
+
+            // إقفال/ترحيل الأمر: بعده لا يُعدَّل الأمر ولا يُعاد احتساب استحقاق الفني
+            Actions\Action::make('close_order')
+                ->label('إقفال / ترحيل الأمر')
+                ->icon('heroicon-o-lock-closed')
+                ->color('danger')
+                ->outlined()
+                ->visible(fn() => ! $record->isClosed() && auth()->user()?->can('close_maintenance::record'))
+                ->requiresConfirmation()
+                ->modalHeading('إقفال الأمر')
+                ->modalDescription('تُحسب الأتعاب والاستحقاق آخر مرة ثم يُقفل الأمر: لا يمكن تعديل خدماته وقطعه وخصمه ولا إعادة احتساب الفني. يستطيع فتحه من يملك صلاحية إعادة الفتح.')
+                ->action(function () use ($record) {
+                    $record->refresh()->close();
+                    Notification::make()->title('أُقفل الأمر')->success()->send();
+                    $this->redirect(MaintenanceRecordResource::getUrl('edit', ['record' => $record]));
+                }),
+
+            Actions\Action::make('reopen_order')
+                ->label('إعادة فتح الأمر')
+                ->icon('heroicon-o-lock-open')
+                ->color('warning')
+                ->outlined()
+                ->visible(fn() => $record->isClosed() && auth()->user()?->can('reopen_maintenance::record'))
+                ->requiresConfirmation()
+                ->action(function () use ($record) {
+                    $record->refresh()->reopen();
+                    Notification::make()->title('أُعيد فتح الأمر')->success()->send();
+                    $this->redirect(MaintenanceRecordResource::getUrl('edit', ['record' => $record]));
+                }),
+
             $this->paySupplierAction(),
 
             ...$this->supplierActions(),

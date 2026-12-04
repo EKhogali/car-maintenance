@@ -39,6 +39,8 @@ class SystemSettings extends Page implements HasForms
         $this->form->fill([
             Setting::PARTS_EXPENSE_ACCOUNT => Setting::partsExpenseAccountId(),
             Setting::EARNED_DISCOUNT_ACCOUNT => Setting::earnedDiscountAccountId(),
+            Setting::SERVICE_REVENUE_ACCOUNT => Setting::serviceRevenueAccountId(),
+            Setting::MECHANIC_PAYOUT_ACCOUNT => Setting::mechanicPayoutAccountId(),
         ]);
     }
 
@@ -57,6 +59,20 @@ class SystemSettings extends Page implements HasForms
                             ->searchable()
                             ->required(),
 
+                        Forms\Components\Select::make(Setting::SERVICE_REVENUE_ACCOUNT)
+                            ->label('حساب إيرادات الخدمات')
+                            ->helperText('يُختار تلقائيا وبلا تعديل في أمر القبض المضاف من أمر الصيانة.')
+                            ->options(fn() => Account::query()->where('type', Account::TYPE_REVENUE)->orderBy('name')->pluck('name', 'id'))
+                            ->searchable()
+                            ->required(),
+
+                        Forms\Components\Select::make(Setting::MECHANIC_PAYOUT_ACCOUNT)
+                            ->label('حساب صرف مستحقات الفنيين')
+                            ->helperText('يُختار تلقائيا وبلا تعديل في إذن الصرف للفني.')
+                            ->options(fn() => Account::query()->forReceipt('expense')->orderBy('name')->pluck('name', 'id'))
+                            ->searchable()
+                            ->required(),
+
                         Forms\Components\Select::make(Setting::EARNED_DISCOUNT_ACCOUNT)
                             ->label('حساب الخصم المكتسب')
                             ->helperText('يُحمَّل عليه الخصم الذي يقدمه المورد على فاتورة القطع (يظهر ضمن الإيرادات في التقارير).')
@@ -71,7 +87,7 @@ class SystemSettings extends Page implements HasForms
     public function save(): void
     {
         $data = $this->form->getState();
-        foreach ([Setting::PARTS_EXPENSE_ACCOUNT, Setting::EARNED_DISCOUNT_ACCOUNT] as $key) {
+        foreach ([Setting::PARTS_EXPENSE_ACCOUNT, Setting::EARNED_DISCOUNT_ACCOUNT, Setting::SERVICE_REVENUE_ACCOUNT, Setting::MECHANIC_PAYOUT_ACCOUNT] as $key) {
             Setting::put($key, $data[$key] ?? null);
         }
 

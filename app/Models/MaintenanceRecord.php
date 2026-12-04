@@ -43,6 +43,7 @@ class MaintenanceRecord extends Model
         static::creating(function (self $order) {
             $order->cost ??= 0;
             $order->due ??= 0;
+            $order->discount ??= 0;
         });
 
         // تعديل الدفعة المقدمة أو الفني أو النسبة قد يغير استحقاق الفني
@@ -51,6 +52,10 @@ class MaintenanceRecord extends Model
 
     public function recalculateTotals(): void
     {
+        if ($this->isClosed()) {
+            return; // الأمر المقفل لا يُعاد حسابه
+        }
+        $this->load(['services', 'partUsages']);
         $servicesTotal = $this->services->sum('price'); // A
         $partsTotal = $this->partUsages->sum(fn($p) => $p->quantity * $p->unit_price); // F
 
@@ -238,6 +243,41 @@ class MaintenanceRecord extends Model
             self::STATUS_IN_PROGRESS => 'قيد التنفيذ',
             self::STATUS_COMPLETED => 'مكتمل',
         ];
+    }
+
+    /** الأمر المقفل (المرحَّل): لا يُعدَّل ولا يُعاد احتساب استحقاق الفني فيه */
+    public function isClosed(): bool
+    {
+        return $this->closed_at !== null;
+    }
+
+    public function close(): void
+    {
+        $this->recalculateTotals();
+        MechanicAccrual::syncFor($this->refresh(), recompute: true);
+        $this->forceFill(['closed_at' => now(), 'closed_by' => auth()->id()])->saveQuietly();
+    }
+
+    public function reopen(): void
+    {
+        $this->forceFill(['closed_at' => null, 'closed_by' => null])->saveQuietly();
+    }
+
+    /** احتساب / إعادة احتساب الأتعاب واستحقاق الفني (لا يعمل على الأمر المقفل) */
+    public function recomputeMechanicAccrual(): ?MechanicAccrual
+    {
+        if ($this->isClosed()) {
+            return $this->mechanicAccrual;
+        }
+        $this->recalculateTotals();
+
+        return MechanicAccrual::syncFor($this->refresh(), recompute: true);
+    }
+
+    /** الأوامر المفتوحة (غير المقفلة) */
+    public function scopeOpen($query)
+    {
+        return $query->whereNull('closed_at');
     }
 
     /** المورد الذي قدّم الخصم المكتسب */
