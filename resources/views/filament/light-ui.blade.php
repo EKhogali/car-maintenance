@@ -6,7 +6,8 @@
     html:not(.dark) .fi-sidebar { border-inline-start: 1px solid #eef0f4; }
     html:not(.dark) .fi-section,
     html:not(.dark) .fi-ta-ctn,
-    html:not(.dark) .fi-wi-stats-overview-stat { box-shadow: 0 1px 2px rgba(15, 23, 42, .04); border-color: #eef0f4; --tw-ring-color: #eef0f4; }
+    html:not(.dark) .fi-wi-stats-overview-stat { box-shadow: 0 1px 2px rgba(15, 23, 42, .04); border: 1px solid #d3dae6; --tw-ring-color: #d3dae6; border-radius: .75rem; }
+    html:not(.dark) .fi-wi-stats-overview-stat:hover { border-color: #2A7FC0; --tw-ring-color: #2A7FC0; }
     html:not(.dark) .fi-ta-header-cell { background: #fafbfc; }
     html:not(.dark) .fi-ta-row:hover { background: #f8f9fc; }
     .fi-main { padding-top: 1.5rem; padding-bottom: 2.5rem; }
