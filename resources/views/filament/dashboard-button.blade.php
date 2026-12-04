@@ -18,7 +18,7 @@
             style="white-space: nowrap; display: inline-flex; align-items: center; gap: .4rem; padding: .5rem .9rem; border-radius: .5rem; border: 1px solid #cbd5e1; background: #fff; font-weight: 600; cursor: pointer;"
             onclick="(function (btn) { var ok = false; try { ok = document.referrer && new URL(document.referrer).origin === window.location.origin && window.history.length > 1; } catch (e) {} if (ok) { window.history.back(); } else { window.location.href = btn.getAttribute('data-home'); } })(this)"
         >
-            <x-heroicon-o-arrow-right style="width: 1.1rem; height: 1.1rem;" />
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" style="width: 1.1rem; height: 1.1rem;" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" /></svg>
             رجوع
         </button>
     @endunless
