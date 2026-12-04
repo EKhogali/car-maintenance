@@ -105,11 +105,6 @@ class Treasury extends Model
         return $this->belongsTo(User::class, 'cancelled_by');
     }
 
-    public function tags()
-    {
-        return $this->morphToMany(Tag::class, 'taggable');
-    }
-
     /** الإيصالات التي تدخل التقارير (كل شيء عدا الملغي) */
     public function scopeEffective(Builder $query): Builder
     {
@@ -158,6 +153,13 @@ class Treasury extends Model
 
     protected static function booted()
     {
+        // إذن الصرف لمورد: الحساب هو حساب مصروفات قطع الغيار من الإعدادات العامة دائما، بلا تدخل من المستخدم
+        static::saving(function ($treasury) {
+            if ($treasury->type === 'expense' && $treasury->supplier_id && ($acc = Setting::partsExpenseAccountId())) {
+                $treasury->account_id = $acc;
+            }
+        });
+
         static::creating(function ($treasury) {
             $treasury->created_by = auth()->id();
             $treasury->status ??= self::STATUS_DRAFT;
@@ -173,7 +175,7 @@ class Treasury extends Model
             $treasury->updated_by = auth()->id();
         });
 
-        // تأكيد إيصال قبض قد يغطي نصيب الفني، فيُثبت استحقاقه
+        // تأكيد أمر قبض قد يغطي نصيب الفني، فيُثبت استحقاقه
         static::saved(function ($treasury) {
             if ($treasury->type === 'income' && $treasury->maintenance_record_id && $treasury->maintenanceRecord) {
                 MechanicAccrual::syncFor($treasury->maintenanceRecord);

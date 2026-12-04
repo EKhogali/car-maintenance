@@ -3,10 +3,10 @@
 namespace App\Policies;
 
 use App\Models\User;
-use App\Models\Tag;
+use App\Models\CarMake;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
-class TagPolicy
+class CarMakePolicy
 {
     use HandlesAuthorization;
 
@@ -15,15 +15,15 @@ class TagPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->can('view_any_tag');
+        return $user->can('view_any_car::make');
     }
 
     /**
      * Determine whether the user can view the model.
      */
-    public function view(User $user, Tag $tag): bool
+    public function view(User $user, CarMake $carMake): bool
     {
-        return $user->can('view_tag');
+        return $user->can('view_car::make');
     }
 
     /**
@@ -31,21 +31,21 @@ class TagPolicy
      */
     public function create(User $user): bool
     {
-        return $user->can('create_tag');
+        return $user->can('create_car::make');
     }
 
     /**
      * Determine whether the user can update the model.
      */
-    public function update(User $user, Tag $tag): bool
+    public function update(User $user, CarMake $carMake): bool
     {
-        return $user->can('update_tag');
+        return $user->can('update_car::make');
     }
 
     /**
      * Determine whether the user can delete the model.
      */
-    public function delete(User $user, Tag $tag): bool
+    public function delete(User $user, CarMake $carMake): bool
     {
         // منع حذف السجلات في كل النظام (الدفعة 6): لا يُحذف أي سجل حتى من المدير العام
         return false;
@@ -63,7 +63,7 @@ class TagPolicy
     /**
      * Determine whether the user can permanently delete.
      */
-    public function forceDelete(User $user, Tag $tag): bool
+    public function forceDelete(User $user, CarMake $carMake): bool
     {
         // منع حذف السجلات في كل النظام (الدفعة 6): لا يُحذف أي سجل حتى من المدير العام
         return false;
@@ -81,9 +81,9 @@ class TagPolicy
     /**
      * Determine whether the user can restore.
      */
-    public function restore(User $user, Tag $tag): bool
+    public function restore(User $user, CarMake $carMake): bool
     {
-        return $user->can('restore_tag');
+        return $user->can('restore_car::make');
     }
 
     /**
@@ -91,15 +91,15 @@ class TagPolicy
      */
     public function restoreAny(User $user): bool
     {
-        return $user->can('restore_any_tag');
+        return $user->can('restore_any_car::make');
     }
 
     /**
      * Determine whether the user can replicate.
      */
-    public function replicate(User $user, Tag $tag): bool
+    public function replicate(User $user, CarMake $carMake): bool
     {
-        return $user->can('replicate_tag');
+        return $user->can('replicate_car::make');
     }
 
     /**
@@ -107,6 +107,6 @@ class TagPolicy
      */
     public function reorder(User $user): bool
     {
-        return $user->can('reorder_tag');
+        return $user->can('reorder_car::make');
     }
 }

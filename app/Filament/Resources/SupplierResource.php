@@ -48,7 +48,7 @@ class SupplierResource extends Resource
                 Tables\Columns\TextColumn::make('paid')->label('المصروف له')
                     ->state(fn(Supplier $record) => $record->paidTotal())
                     ->formatStateUsing(fn($state) => Fmt::money($state) . ' د.ل')
-                    // الضغط يفتح إيصالات الصرف الخاصة بهذا المورد
+                    // الضغط يفتح أذونات الصرف الخاصة بهذا المورد
                     ->url(fn(Supplier $record) => ExpenseReceiptResource::getUrl('index', [
                         'tableFilters' => ['supplier_id' => ['value' => $record->id]],
                     ])),

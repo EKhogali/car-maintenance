@@ -36,14 +36,14 @@ class QuickAccessCards extends Widget
                 [Resources\MaintenanceRecordResource::class, 'أوامر الصيانة', 'إنشاء ومتابعة أوامر الصيانة والفواتير', 'heroicon-o-wrench-screwdriver', fn() => Models\MaintenanceRecord::count()],
                 [Resources\MaintenanceRecordPartResource::class, 'قطع غيار الأوامر', 'القطع المصروفة على أوامر الصيانة', 'heroicon-o-cog', null],
             ]],
-            'الخزينة' => ['إيصالات القبض والصرف وتأكيدها وطباعتها', 'heroicon-o-banknotes', [
-                [Resources\IncomeReceiptResource::class, 'إيصالات القبض', 'استلام دفعات الزبائن وطباعتها', 'heroicon-o-arrow-down-tray', fn() => Models\Treasury::where('type', 'income')->effective()->count()],
-                [Resources\ExpenseReceiptResource::class, 'إيصالات الصرف', 'المصروفات وصرف المبالغ', 'heroicon-o-arrow-up-tray', fn() => Models\Treasury::where('type', 'expense')->effective()->count()],
+            'الخزينة' => ['أوامر القبض والصرف وتأكيدها وطباعتها', 'heroicon-o-banknotes', [
+                [Resources\IncomeReceiptResource::class, 'أوامر القبض', 'استلام دفعات الزبائن وطباعتها', 'heroicon-o-arrow-down-tray', fn() => Models\Treasury::where('type', 'income')->effective()->count()],
+                [Resources\ExpenseReceiptResource::class, 'أذونات الصرف', 'المصروفات وصرف المبالغ', 'heroicon-o-arrow-up-tray', fn() => Models\Treasury::where('type', 'expense')->effective()->count()],
                 [Resources\TreasuryResource::class, 'كل حركات الخزينة', 'القبض والصرف معا في قائمة واحدة', 'heroicon-o-banknotes', null],
                 [Resources\AccountResource::class, 'الحسابات', 'دليل الحسابات وأرصدتها الافتتاحية', 'heroicon-o-building-library', fn() => Models\Account::count()],
-                [Resources\PaymentMethodAccountResource::class, 'الأرصدة الافتتاحية', 'أرصدة النقدي والصكوك والحوالات والبطاقات', 'heroicon-o-wallet', null],
             ]],
             'التقارير' => ['تقارير قابلة للتصفية والطباعة', 'heroicon-o-chart-bar', [
+                [Pages\MaintenanceReports::class, 'تقارير أوامر الصيانة', 'اختر أمر صيانة بالفلاتر ثم اطبع تقريره: مالي، فني، فاتورة الزبون...', 'heroicon-o-document-text', null],
                 [Pages\FinancialReport::class, 'تقرير الخزينة', 'القبض والصرف والصافي حسب الفترة والحساب، مع الطباعة', 'heroicon-o-chart-pie', null],
                 [Pages\AccountStatement::class, 'كشف حركة حساب', 'حركة أي حساب برصيده الافتتاحي ومدينه ودائنه، مع الطباعة', 'heroicon-o-document-chart-bar', null],
                 [Pages\PaymentMethodLedger::class, 'حسابات طرق الدفع', 'الأستاذ المساعد للنقدي والصكوك والحوالات والبطاقات', 'heroicon-o-book-open', null],
@@ -56,9 +56,12 @@ class QuickAccessCards extends Widget
                 [Resources\MechanicResource::class, 'الفنيون', 'الفنيون ونسبهم', 'heroicon-o-user-group', fn() => Models\Mechanic::count()],
                 [Resources\PartResource::class, 'قطع الغيار', 'دليل القطع وأسعار التكلفة', 'heroicon-o-cog-6-tooth', fn() => Models\Part::count()],
                 [Resources\SupplierResource::class, 'الموردون', 'موردو القطع وما اشتُري منهم وما صُرف لهم', 'heroicon-o-building-storefront', fn() => Models\Supplier::count()],
+                [Resources\CarMakeResource::class, 'الشركات المصنعة', 'قائمة الشركات المصنعة للسيارات (إضافة وتعديل)', 'heroicon-o-tag', fn() => Models\CarMake::count()],
                 [Resources\ServiceTypeResource::class, 'الخدمات', 'أنواع الخدمات وأسعارها', 'heroicon-o-clipboard-document-list', fn() => Models\ServiceType::count()],
                 [Resources\ServiceCategoryResource::class, 'تصنيفات الخدمات', 'تجميع الخدمات في تصنيفات', 'heroicon-o-squares-2x2', null],
-                [Resources\TagResource::class, 'الوسوم', 'وسوم لتصنيف حركات الخزينة', 'heroicon-o-tag', null],
+            ]],
+            'الإعدادات' => ['إعدادات النظام العامة', 'heroicon-o-cog-8-tooth', [
+                [Pages\SystemSettings::class, 'الإعدادات العامة', 'الحسابات التلقائية: مصروفات قطع الغيار والخصم المكتسب', 'heroicon-o-cog-8-tooth', null],
             ]],
             'المساعدة' => ['شرح استخدام النظام خطوة بخطوة', 'heroicon-o-question-mark-circle', [
                 [Pages\UserGuide::class, 'دليل المستخدم', 'كيف تستخدم كل شاشة في النظام', 'heroicon-o-book-open', null],

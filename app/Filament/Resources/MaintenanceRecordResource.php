@@ -63,13 +63,6 @@ class MaintenanceRecordResource extends Resource
         return $form->schema([
             Forms\Components\Section::make(__('car.plural_label'))
                 ->schema([
-                    Forms\Components\Placeholder::make('record_id')
-                        ->label('رقم السجل (للربط مع قطع الغيار)')
-                        ->content(fn($record) => $record?->id)
-                        ->visible(fn($record) => filled($record?->id))
-                        ->columnSpanFull(),
-
-
                     Forms\Components\Select::make('car_id')
                         ->label(__('maintenance.car'))
                         ->relationship('car', 'license_plate')
@@ -113,9 +106,7 @@ class MaintenanceRecordResource extends Resource
                                         ->rows(3),
                                 ]),
 
-                            Forms\Components\TextInput::make('make')
-                                ->label(__('car.make'))
-                                ->required(),
+                            \App\Filament\Resources\CarMakeResource::select(),
 
                             Forms\Components\TextInput::make('model')
                                 ->label(__('car.model'))
@@ -209,18 +200,6 @@ class MaintenanceRecordResource extends Resource
                 ->selectablePlaceholder(false)
                 ->required(),
 
-            Forms\Components\Select::make('payment_method')
-                ->required()
-                ->options([
-                    '0' => 'كاش',
-                    '1' => 'بطاقة',
-                    '2' => 'تحويل',
-                ])
-                ->default('0')
-                ->label(__('maintenance.payment_method'))
-                ->native(false),
-
-
             Forms\Components\TextInput::make('odometer_reading')
                 ->numeric()
                 ->label(__('maintenance.odometer'))
@@ -237,146 +216,43 @@ class MaintenanceRecordResource extends Resource
 
 
 
-            Forms\Components\Section::make(__('payment.label'))
+            // الخدمات وقطع الغيار في تبويبين بجدولين (الإضافة من نافذة منبثقة)؛ هنا الخصم والخصم المكتسب فقط.
+            // الإجماليات تُحسب في الخادم عند الحفظ وتظهر في بطاقات أعلى الصفحة، فلا حساب بطيء عند التنقل بين الحقول.
+            Forms\Components\Section::make('الخصم')
                 ->schema([
-                    Forms\Components\TextInput::make('advance_payment')
-                        ->label(__('maintenance.advance_payment')) // Add to lang/ar.json
-                        ->numeric()
-                        ->prefix('د.ل')
-                        ->default(0)
-                        ->reactive()
-                        ->afterStateUpdated(
-                            fn($state, callable $set, callable $get) =>
-                            $set('due', max(0, ($get('cost') ?? 0) - ($get('discount') ?? 0) - $state))
-                        ),
-
-                    Forms\Components\TextInput::make('advance_payment_note')
-                        ->label(__('maintenance.advance_payment_note'))
-                        ->maxLength(255)
-                        ->placeholder('أدخل ملاحظة عن الدفعة مثل طريقة الدفع أو رقم الإيصال'),
-                ])
-                // ->aside()
-                // ->icon('heroicon-o-banknotes')
-                ->columns(1),
-
-
-            Forms\Components\Section::make(__('حسابات الصيانة'))
-                ->schema([
-
-
-
-
-                    Forms\Components\Repeater::make('services')
-                        ->label('الخدمات')
-                        ->relationship('services')
-                        ->schema([
-                            Select::make('service_type_id')
-                                ->label('الخدمة')
-                                ->options(function () {
-                                    return \App\Models\ServiceCategory::with('serviceTypes')->get()
-                                        ->flatMap(function ($category) {
-                                            return $category->serviceTypes->mapWithKeys(function ($type) use ($category) {
-                                                return [$type->id => $category->name . ' - ' . $type->name];
-                                            });
-                                        });
-                                })
-                                ->getOptionLabelFromRecordUsing(function ($record) {
-                                    return $record->serviceCategory?->name . ' - ' . $record->name;
-                                })
-                                ->relationship('serviceType', 'name')
-                                ->preload()
-                                ->searchable()
-                                ->required()
-                                ->reactive()
-                                ->afterStateUpdated(function ($state, callable $set, callable $get) {
-                                    $existingPrice = $get('price');
-
-                                    $shouldUpdate = is_null($existingPrice) || $existingPrice === '' || floatval($existingPrice) === 0.0;
-
-                                    if ($shouldUpdate && filled($state)) {
-                                        $serviceType = \App\Models\ServiceType::query()
-                                            ->select('price')
-                                            ->find($state);
-
-                                        if ($serviceType && $serviceType->price > 0) {
-                                            $set('price', $serviceType->price);
-                                        }
-                                    }
-                                })
-                                ->afterStateHydrated(function (callable $get, callable $set) {
-                                    $price = $get('price');
-                                    $serviceTypeId = $get('service_type_id');
-
-                                    if ((is_null($price) || $price === '' || floatval($price) === 0.0) && filled($serviceTypeId)) {
-                                        $serviceType = \App\Models\ServiceType::select('price')->find($serviceTypeId);
-
-                                        if ($serviceType && $serviceType->price > 0) {
-                                            $set('price', $serviceType->price);
-                                        }
-                                    }
-                                })
-
-                            ,
-
-                            TextInput::make('price')
-                                ->label('السعر')
-                                ->numeric()
-                                // ->reactive()
-                                ->lazy()
-                                ->required()
-                                ->afterStateUpdated(function ($state, callable $set, callable $get) {
-                                    $services = $get('../../services');  // Move up to repeater level to get all items
-                                    $total = collect($services)->sum('price');
-                                    $set('../../cost', $total);
-                                    $set('../../due', max(
-                                        0,
-                                        $total - ($get('../../discount') ?? 0) - ($get('../../advance_payment') ?? 0)
-                                    ));
-                                }),
-                        ])
-                        ->columns(2)
-                        ->afterStateUpdated(function ($state, callable $set, callable $get) {
-                            $total = collect($state)->sum('price');
-                            $set('cost', $total);
-                            $set('due', max(
-                                0,
-                                $total - ($get('discount') ?? 0) - ($get('advance_payment') ?? 0)
-                            ));
-                        }),
-                    Forms\Components\TextInput::make('cost')
-                        ->label(__('maintenance.cost'))
-                        ->numeric()
-                        ->prefix('د.ل')
-                        ->disabled()
-                        ->reactive()
-                        ->dehydrated(true),
-
                     Forms\Components\TextInput::make('discount')
-                        ->label(__('maintenance.discount'))
+                        ->label('الخصم على الخدمات')
+                        ->helperText('يُخصم من إجمالي الخدمات فقط (لا من قطع الغيار)، ولا يزيد عن إجمالي الخدمات. يُحسب الإجمالي النهائي عند الحفظ.')
                         ->numeric()
+                        ->minValue(0)
                         ->default(0)
-                        ->prefix('د.ل.')
-                        ->reactive()
-                        ->afterStateUpdated(
-                            fn($state, callable $set, callable $get) =>
-                            $set('due', max(0, ($get('cost') ?? 0) - $state - ($get('advance_payment') ?? 0)))
-                        ),
-
-                    Forms\Components\TextInput::make('due')
-                        ->label(__('maintenance.due'))
-                        ->numeric()
-                        ->prefix('د.ل.')
-                        ->disabled()
-                        ->reactive()
-                        ->dehydrated(true)
-                        ->afterStateHydrated(function (callable $set, $state, callable $get) {
-                            $set('due', max(0, ($get('cost') ?? 0) - ($get('discount') ?? 0) - ($get('advance_payment') ?? 0)));
+                        ->prefix('د.ل')
+                        ->rule(fn(?MaintenanceRecord $record) => function (string $attribute, $value, \Closure $fail) use ($record) {
+                            $services = (float) ($record?->services()->sum('price') ?? 0);
+                            if ($record && (float) $value > $services + 0.0005) {
+                                $fail('الخصم (' . number_format((float) $value, 3) . ') أكبر من إجمالي الخدمات (' . number_format($services, 3) . ').');
+                            }
                         }),
+                ]),
 
+            // الخصم المكتسب: خصم يقدمه المورد على فاتورة القطع. لا يغيّر قيمة القطع ولا ما يدفعه الزبون،
+            // ويُحمَّل على حساب الخصم المكتسب (من الإعدادات العامة) ويظهر ضمن الإيرادات في التقارير.
+            Forms\Components\Section::make('الخصم المكتسب من المورد')
+                ->description('مثال: فاتورة القطع من المورد 1500 وقدّم المورد خصما 100: تبقى القطع بقيمتها 1500 كما هي، ويُثبَّت الخصم 100 كإيراد مكتسب.')
+                ->schema([
+                    Forms\Components\Select::make('earned_discount_supplier_id')
+                        ->label('المورد')
+                        ->options(fn() => \App\Models\Supplier::orderBy('name')->pluck('name', 'id'))
+                        ->searchable(),
+                    Forms\Components\TextInput::make('earned_discount')
+                        ->label('قيمة الخصم المكتسب')
+                        ->numeric()
+                        ->minValue(0)
+                        ->default(0)
+                        ->prefix('د.ل'),
                 ])
-                ->columns(1),
-
-
+                ->columns(2)
+                ->collapsible(),
 
             Forms\Components\DatePicker::make('next_due_date')
                 ->label(__('maintenance.next_due_date'))
@@ -388,42 +264,18 @@ class MaintenanceRecordResource extends Resource
     public static function table(Table $table): Table
     {
         return $table->columns([
-            //         Tables\Columns\TextColumn::make('id')
-            //             ->label(__('maintenance.id'))
-            //             ->sortable()
-            //             ->formatStateUsing(function ($state, $record, $column, $rowLoop) {
-            //                 $bg = $rowLoop->odd ? '#f9fafb' : '#ffffff';
-            //                 return "<span style='display:block; background-color:{$bg}; padding:4px;'>{$state}</span>";
-            //             })
-            //             ->html()
-            //             ->searchable(),
-
-            //         Tables\Columns\TextColumn::make('car.license_plate')
-            //             ->label(__('maintenance.car'))
-            //             ->extraHeaderAttributes([
-            //                 // RTL: stick to the right edge
-            //                 'style' => 'position:sticky; right:0; z-index:11; background:#fff;',
-            //             ])
-            //             ->extraCellAttributes([
-            //                 'style' => 'position:sticky; right:0; z-index:10; background:#fff;',
-            //             ]),
-            //             Tables\Columns\TextColumn::make('car.customer.name')
-            // ->label(__('owner'))
-            // ->searchable(),
-
+            // بيانات السيارة والأمر: عمود واسع يتسع للنص كاملا (رقم الأمر، الشركة، الطراز، اللوحة)
             Tables\Columns\TextColumn::make('summary')
-                ->label(__('summary'))   // e.g. "البيانات"
-                // Build the display text:
+                ->label('بيانات السيارة')
                 ->getStateUsing(function ($record) {
                     return sprintf(
-                        '#%s — %s — %s — %s',
+                        '#%s — %s %s — لوحة %s',
                         $record->id,
                         $record->car?->make ?? '-',
+                        $record->car?->model ?? '',
                         $record->car?->license_plate ?? '-',
-                        $record->car->customer?->name ?? '-',
                     );
                 })
-                // Make THIS column searchable across id/brand/plate/owner:
                 ->searchable(query: function (Builder $query, string $search): Builder {
                     return $query->where(function (Builder $q) use ($search) {
                         $like = "%{$search}%";
@@ -446,104 +298,21 @@ class MaintenanceRecordResource extends Resource
                             ->orWhereHas('mechanic', fn($mq) => $mq->where('name', 'like', $like));
                     });
                 })
-                ->wrap()   // let long values wrap nicely
-                ->extraHeaderAttributes(['style' => 'position:sticky; right:0; z-index:11; background:#fff;'])
-                ->extraCellAttributes(['style' => 'position:sticky; right:0; z-index:10; background:#fff;']),
-
+                ->wrap()
+                ->extraAttributes(['style' => 'min-width: 22rem; white-space: normal;']),
 
             Tables\Columns\TextColumn::make('mechanic.name')
                 ->label(__('maintenance.mechanic'))
-                ->url(fn(MaintenanceRecord $record) => $record->mechanic_id ? MechanicResource::getUrl('edit', ['record' => $record->mechanic_id]) : null)
-                ->toggleable(),
+                ->url(fn(MaintenanceRecord $record) => $record->mechanic_id ? MechanicResource::getUrl('edit', ['record' => $record->mechanic_id]) : null),
 
             // الضغط على اسم الزبون يفتح بياناته
             Tables\Columns\TextColumn::make('car.customer.name')
                 ->label('الزبون')
-                ->url(fn(MaintenanceRecord $record) => $record->car?->customer_id ? CustomerResource::getUrl('edit', ['record' => $record->car->customer_id]) : null)
-                ->toggleable(),
+                ->url(fn(MaintenanceRecord $record) => $record->car?->customer_id ? CustomerResource::getUrl('edit', ['record' => $record->car->customer_id]) : null),
 
             Tables\Columns\TextColumn::make('service_date')
-                ->label(__('maintenance.service_date'))
-                ->date()
-                ->toggleable(),
-
-            Tables\Columns\TextColumn::make('status')
-                ->label('حالة الأمر')
-                ->badge()
-                ->formatStateUsing(fn($state) => \App\Models\MaintenanceRecord::statusLabels()[$state] ?? $state)
-                ->color(fn($state) => $state === \App\Models\MaintenanceRecord::STATUS_COMPLETED ? 'success' : 'warning')
-                ->toggleable(),
-
-            Tables\Columns\TextColumn::make('payment_method')
-                ->label(__('maintenance.payment_method'))
-                ->sortable()
-                ->searchable()
-                ->toggleable(isToggledHiddenByDefault: true)
-                ->formatStateUsing(fn(string $state) => match ($state) {
-                    '0' => 'نقدي',
-                    '1' => 'بطاقة',
-                    '2' => 'تحويل',
-                    default => $state,
-                }),
-
-
-            Tables\Columns\TextColumn::make('cost')
-                ->label('التكلفة'),
-
-            Tables\Columns\TextColumn::make('discount')
-                ->label('الخصم')
-                ->formatStateUsing(fn($state) => number_format($state, 3) . ' د.ل')
-                ->toggleable(),
-
-            Tables\Columns\TextColumn::make('due')
-                ->label('المبلغ المستحق'),
-
-            // Tables\Columns\TextColumn::make('spare_parts_total')
-            //     ->label('إجمالي قطع الغيار')
-            //     ->formatStateUsing(function ($state, $record) {
-            //         return number_format(
-            //             $record->partUsages->sum(fn($part) => $part->unit_price * $part->quantity),
-            //             2
-            //         ) . ' د.ل';
-            //     })
-            //     ->toggleable(isToggledHiddenByDefault: true),
-
-            Tables\Columns\TextColumn::make('advance_payment')
-                ->label('الدفعة المقدمة')
-                ->formatStateUsing(fn($state) => number_format($state, 3) . ' د.ل')
-                ->toggleable(isToggledHiddenByDefault: true),
-
-            // المتبقي على الزبون = المستحق − (الدفعة المقدمة + إيصالات القبض غير الملغاة)
-            Tables\Columns\TextColumn::make('remained')
-                ->label('المتبقي على الزبون')
-                ->state(fn(MaintenanceRecord $record) => $record->remainingAmount())
-                ->formatStateUsing(fn($state, MaintenanceRecord $record) => $record->isLegacy()
-                    ? 'مسدد قبل تشغيل النظام'
-                    : number_format((float) $state, 3) . ' د.ل')
-                ->color(fn($state) => $state > 0 ? 'danger' : 'success')
-                ->weight('bold'),
-
-            Tables\Columns\TextColumn::make('mechanic_pct')
-                ->label('نسبة الفني')
-                ->formatStateUsing(fn($state) => $state ? $state . '%' : '--')
-                ->toggleable(isToggledHiddenByDefault: true),
-
-            Tables\Columns\TextColumn::make('mechanic_amount')
-                ->label('مستحق الفني')
-                ->toggleable(isToggledHiddenByDefault: true),
-
-            Tables\Columns\TextColumn::make('supervisor_amount')
-                ->label('مستحق المشرف')
-                ->toggleable(isToggledHiddenByDefault: true),
-
-            Tables\Columns\TextColumn::make('company_amount')
-                ->label('نصيب الشركة')
-                ->toggleable(isToggledHiddenByDefault: true),
-
-            Tables\Columns\TextColumn::make('odometer_reading')
-                ->label(__('maintenance.odometer')),
-
-
+                ->label('تاريخ الصيانة')
+                ->formatStateUsing(fn($state) => \App\Support\Fmt::date($state)),
         ])
 
             ->filters([
@@ -586,10 +355,6 @@ class MaintenanceRecordResource extends Resource
                         ->when($data['from'] ?? null, fn($q, $d) => $q->whereDate('service_date', '>=', $d))
                         ->when($data['to'] ?? null, fn($q, $d) => $q->whereDate('service_date', '<=', $d))),
 
-                Tables\Filters\SelectFilter::make('payment_method')
-                    ->label('طريقة الدفع')
-                    ->options(['0' => 'نقدي', '1' => 'بطاقة', '2' => 'تحويل']),
-
                 Tables\Filters\TernaryFilter::make('has_parts')
                     ->label('بها قطع غيار')
                     ->queries(
@@ -599,21 +364,7 @@ class MaintenanceRecordResource extends Resource
             ])
             ->filtersFormColumns(2)
             ->actions([
-                // Tables\Actions\ViewAction::make(),
                 Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
-
-                // Tables\Actions\Action::make('manage_parts')
-                //     ->label('قطع الغيار')
-                //     ->icon('heroicon-o-wrench')
-                //     ->url(
-                //         fn($record) =>
-                //         \App\Filament\Resources\MaintenanceRecordPartResource::getUrl('index', [
-                //             'ownerRecord' => $record->id,   // pass current maintenance record
-                //         ])
-                //     )
-                //     ->openUrlInNewTab(),   // optional: open in a new tab
-
 
                 Tables\Actions\Action::make('edit_pct_mechanic')
                     ->label('نسبة الفني')
@@ -624,9 +375,8 @@ class MaintenanceRecordResource extends Resource
                             ->numeric()
                             ->minValue(0)
                             ->maxValue(100)
-                            // ->suffix('%')
                             ->required()
-                            ->default(fn($record) => $record->mechanic_pct), // ✅ Pre-fill current value
+                            ->default(fn($record) => $record->mechanic_pct),
                     ])
                     ->action(function (MaintenanceRecord $record, array $data) {
                         $record->mechanic_pct = $data['mechanic_pct'];
@@ -636,8 +386,7 @@ class MaintenanceRecordResource extends Resource
                     ->requiresConfirmation()
                     ->visible(fn() => (bool) auth()->user()?->can('edit_pct_mechanic')),
 
-
-                // إضافة إيصال قبض مرتبط بهذا الأمر مباشرة
+                // إضافة أمر قبض مرتبط بهذا الأمر مباشرة
                 Tables\Actions\Action::make('add_payment')
                     ->label('إضافة دفعة')
                     ->icon('heroicon-o-banknotes')
@@ -647,44 +396,25 @@ class MaintenanceRecordResource extends Resource
                         'maintenance_record_id' => $record->id,
                     ])),
 
+                // إذن صرف مرتبط بالأمر (للفني أو المورد أو غيرهما، يُحدَّد في النموذج)
+                Tables\Actions\Action::make('add_expense')
+                    ->label('إضافة إذن صرف')
+                    ->icon('heroicon-o-arrow-up-tray')
+                    ->color('warning')
+                    ->visible(fn() => auth()->user()?->can('create_treasury'))
+                    ->url(fn($record) => \App\Filament\Resources\ExpenseReceiptResource::getUrl('create', array_filter([
+                        'maintenance_record_id' => $record->id,
+                        'mechanic_id' => $record->mechanic_id,
+                    ]))),
+
                 Html2MediaAction::make('print_receive_form')
                     ->label('نموذج استلام سيارة')
-                    // ->modal(false)
                     ->icon('heroicon-o-printer')
-                    ->preview() // ✅ This works now
-                    // ->content(fn ($record) => view('car-receive-form', ['car' => $record])),
+                    ->preview()
                     ->content(fn($record) => view('car-receive-form', ['car' => $record->car, 'record' => $record])),
-
-
-
-                Html2MediaExportAction::make('print')
-                    ->label('فاتورة الزبون')
-                    // ->modal(false)
-                    ->preview()
-                    ->content(fn($record) => view('customer-invoice', ['record' => $record])),
-
-                Html2MediaExportAction::make('print_mechanic_invoice')
-                    ->label('فاتورة الفني')
-                    ->icon('heroicon-o-document-text')
-                    ->preview()                                // lets the user see before printing
-                    ->visible(fn($record) => filled($record->mechanic_id))
-                    ->content(fn($record) => view('mechanic-invoice', [
-                        'record' => $record,
-                        'mechanicPct' => $record->mechanic_pct
-                            ?: ($record->mechanic?->work_pct ?? 0), // fallback to mechanic default
-                    ])),
-
-
-                Html2MediaExportAction::make('print_internal_financial_summary')
-                    ->label('تقرير مالي ')
-                    // ->modal(false)
-                    ->preview()
-                    ->content(fn($record) => view('internal-financial-summary', ['record' => $record])),
-
-
+                // بقية المطبوعات (فاتورة الزبون، فاتورة الفني، التقرير المالي) في "تقارير أوامر الصيانة" من لوحة التحكم
             ])
             ->defaultSort('id', 'desc');
-        // ->defaultSort('service_date', 'desc');
     }
 
     /**
@@ -704,6 +434,7 @@ class MaintenanceRecordResource extends Resource
     public static function getRelations(): array
     {
         return [
+            RelationManagers\ServicesRelationManager::class,
             RelationManagers\UsedPartsRelationManager::class,
         ];
     }

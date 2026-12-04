@@ -66,6 +66,6 @@
     </div>
 
     <div style="border-top: 1px solid #000; padding-top: 8px; font-size: 12px; text-align: center; margin-top: 30px;">
-        تاريخ الطباعة: <bdi>{{ now()->format(Fmt::DATETIME) }}</bdi>
+        تاريخ الطباعة: <bdi>{{ now()->format(Fmt::DATETIME) }}</bdi> — طبع بواسطة: {{ auth()->user()?->name }}
     </div>
 </div>

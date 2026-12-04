@@ -77,4 +77,6 @@
         </div>
     </div>
 
+    <div style="text-align:center; font-size:12px; color:#555; margin-top:16px;">طبع بواسطة: {{ auth()->user()?->name }} — {{ now()->format(\App\Support\Fmt::DATETIME) }}</div>
+
 </div>

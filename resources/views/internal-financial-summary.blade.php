@@ -104,6 +104,13 @@
             <td style="padding: 6px;">/</td>
             <td style="padding: 6px;">{{ number_format($partsTotal, 3) }}</td>
         </tr>
+        @if ((float) $record->earned_discount > 0)
+        <tr>
+            <td style="padding: 6px;">الخصم المكتسب من المورد{{ $record->earnedDiscountSupplier ? ' (' . $record->earnedDiscountSupplier->name . ')' : '' }} — إيراد للشركة:</td>
+            <td style="padding: 6px;">/</td>
+            <td style="padding: 6px;">{{ number_format((float) $record->earned_discount, 3) }}</td>
+        </tr>
+        @endif
         <tr>
             <td style="padding: 6px;">منها تكلفة شراء القطع (داخلي):</td>
             <td style="padding: 6px;">/</td>
@@ -128,7 +135,7 @@
     <div>الموقع الإلكتروني: www.aqssat.ly</div>
     <div>البريد الإلكتروني: aqssatcar@gmail.com</div>
     <div>الهـواتف: 0918043777 / 0928043777</div>
-    <div style="color: #888;">{{ now()->format(\App\Support\Fmt::DATETIME) }}</div>
+    <div style="color: #888;">{{ now()->format(\App\Support\Fmt::DATETIME) }} — طبع بواسطة: {{ auth()->user()?->name }}</div>
 </div>
 
 </div>

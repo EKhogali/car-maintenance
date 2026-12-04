@@ -10,6 +10,7 @@ use App\Filament\Resources\MaintenanceRecordResource;
 use App\Filament\Resources\MaintenanceRecordResource\Widgets\MaintenanceRecordStats;
 use App\Models\Account;
 use App\Models\MaintenanceRecordPart;
+use App\Models\Setting;
 use App\Models\Supplier;
 use Illuminate\Support\Facades\DB;
 use App\Models\Treasury;
@@ -45,6 +46,13 @@ class EditMaintenanceRecord extends EditRecord
         return 1;
     }
 
+    /** بعد حفظ بيانات الأمر (الخصم، الفني، النسبة...) تُعاد الإجماليات من الخدمات والقطع وتتحدث البطاقات */
+    protected function afterSave(): void
+    {
+        $this->getRecord()->refresh()->recalculateTotals();
+        $this->dispatch('refreshOrderStats');
+    }
+
     /** أزرار: الزبون، إضافة دفعة، فاتورة الزبون، والموردون (فاتورة كل مورد، ودفعة لمورد بالقطع المختارة) */
     protected function getHeaderActions(): array
     {
@@ -66,6 +74,17 @@ class EditMaintenanceRecord extends EditRecord
                 ->color('success')
                 ->visible(fn() => auth()->user()?->can('create_treasury'))
                 ->url(IncomeReceiptResource::getUrl('create', ['maintenance_record_id' => $record->id])),
+
+            // إذن صرف للفني: جزء من مستحقاته أو كلها (الحساب يُختار من النموذج، والمبلغ يُكتب)
+            Actions\Action::make('pay_mechanic')
+                ->label('صرف للفني')
+                ->icon('heroicon-o-user-circle')
+                ->color('warning')
+                ->visible(fn() => $record->mechanic_id && auth()->user()?->can('create_treasury'))
+                ->url(ExpenseReceiptResource::getUrl('create', [
+                    'maintenance_record_id' => $record->id,
+                    'mechanic_id' => $record->mechanic_id,
+                ])),
 
             // فاتورة الزبون: الأرقام التي تعطيها الشركة للزبون (أسعار البيع، بلا تكلفة الشراء)
             PagePrintAction::make('customer_invoice')
@@ -104,7 +123,7 @@ class EditMaintenanceRecord extends EditRecord
     /**
      * دفعة لمورد: يختار المستخدم المورد فتظهر قطعه غير المدفوعة كخانات اختيار (كلها مختارة مسبقا)،
      * ويظهر إجمالي تكلفة المختار. المبلغ يحسبه النظام ولا يُكتب يدويا.
-     * يُنشأ إيصال صرف (مسودة) بالمبلغ، وتُعلَّم القطع المختارة "مدفوعة للمورد" وترتبط بالإيصال.
+     * يُنشأ إذن صرف (مسودة) بالمبلغ، وتُعلَّم القطع المختارة "مدفوعة للمورد" وترتبط بالإيصال.
      */
     protected function paySupplierAction(): Actions\Action
     {
@@ -135,7 +154,7 @@ class EditMaintenanceRecord extends EditRecord
             ->color('warning')
             ->visible(fn() => auth()->user()?->can('create_treasury') && $record->partUsages()->whereNotNull('supplier_id')->exists())
             ->modalHeading('دفعة لمورد من قيمة قطع الغيار')
-            ->modalDescription('اختر المورد ثم القطع التي تريد دفع ثمنها. المبلغ = مجموع تكلفة القطع المختارة، ولا يُكتب يدويا. يُنشأ إيصال صرف (مسودة) تؤكده ثم تطبعه.')
+            ->modalDescription('اختر المورد ثم القطع التي تريد دفع ثمنها. المبلغ = مجموع تكلفة القطع المختارة، ولا يُكتب يدويا. يُنشأ إذن صرف (مسودة) تؤكده ثم تطبعه.')
             ->modalWidth('2xl')
             ->form([
                 Forms\Components\Select::make('supplier_id')
@@ -161,11 +180,10 @@ class EditMaintenanceRecord extends EditRecord
                     ->label('إجمالي التكلفة (مبلغ الدفعة)')
                     ->content(fn(callable $get) => Fmt::money($selectedTotal($get('lines'))) . ' د.ل'),
 
-                Forms\Components\Select::make('account_id')
+                // الحساب تلقائي من الإعدادات العامة (مصروفات قطع الغيار) ولا يختاره المستخدم
+                Forms\Components\Placeholder::make('account_info')
                     ->label('الحساب')
-                    ->options(fn() => Account::query()->forReceipt('expense')->orderBy('name')->pluck('name', 'id'))
-                    ->searchable()
-                    ->required(),
+                    ->content(fn() => Account::find(Setting::partsExpenseAccountId())?->name ?? 'لم يُحدَّد حساب مصروفات قطع الغيار في الإعدادات العامة'),
 
                 Forms\Components\Select::make('method')
                     ->label('طريقة الدفع')
@@ -176,6 +194,11 @@ class EditMaintenanceRecord extends EditRecord
             ->modalSubmitActionLabel('دفع')
             ->action(function (array $data) use ($record, $selectedTotal) {
                 $supplier = Supplier::findOrFail($data['supplier_id']);
+                if (! Setting::partsExpenseAccountId()) {
+                    Notification::make()->title('حدّد حساب مصروفات قطع الغيار في الإعدادات العامة أولا')->danger()->send();
+
+                    return;
+                }
 
                 $receipt = DB::transaction(function () use ($data, $record, $supplier, $selectedTotal) {
                     // يُعاد الحساب لحظة الضغط من القطع غير المدفوعة فقط، فلا تُدفع قطعة مرتين
@@ -194,14 +217,13 @@ class EditMaintenanceRecord extends EditRecord
 
                     $receipt = Treasury::create([
                         'type' => 'expense',
-                        'account_id' => $data['account_id'],
+                        'account_id' => Setting::partsExpenseAccountId(),
                         'maintenance_record_id' => $record->id,
                         'supplier_id' => $supplier->id,
                         'amount' => $amount,
                         $data['method'] => $amount,
                         'transaction_date' => now()->toDateString(),
-                        'purpose' => 'قيمة قطع غيار لأمر الصيانة رقم ' . $record->id . ' من المورد ' . $supplier->name
-                            . ' (' . $lines->map(fn($l) => $l->part?->name ?? $l->part_name)->filter()->implode('، ') . ')',
+                        // "وذلك عن" تُترك فارغة ليكتبها المستخدم يدويا
                     ]);
 
                     MaintenanceRecordPart::whereIn('id', $lines->pluck('id'))->update(['supplier_receipt_id' => $receipt->id]);
@@ -215,8 +237,8 @@ class EditMaintenanceRecord extends EditRecord
                     return;
                 }
 
-                Notification::make()->title('أُنشئ إيصال الصرف رقم ' . $receipt->id . '، أكّده ثم اطبعه')->success()->send();
-                $this->redirect(ExpenseReceiptResource::getUrl('view', ['record' => $receipt]));
+                Notification::make()->title('أُنشئ إذن الصرف رقم ' . $receipt->id . '، اكتب "وذلك عن" ثم أكّده واطبعه')->success()->send();
+                $this->redirect(ExpenseReceiptResource::getUrl('edit', ['record' => $receipt]));
             });
     }
 }

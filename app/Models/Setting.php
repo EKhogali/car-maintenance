@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
+
+/** الإعدادات العامة للنظام (مفتاح/قيمة). تُضاف إعدادات جديدة كلما دعت الحاجة. */
+class Setting extends Model
+{
+    protected $fillable = ['key', 'value'];
+
+    public const PARTS_EXPENSE_ACCOUNT = 'parts_expense_account_id';
+    public const EARNED_DISCOUNT_ACCOUNT = 'earned_discount_account_id';
+
+    public static function get(string $key, $default = null)
+    {
+        $all = Cache::rememberForever('settings.all', fn() => static::query()->pluck('value', 'key')->all());
+
+        return $all[$key] ?? $default;
+    }
+
+    public static function put(string $key, $value): void
+    {
+        static::updateOrCreate(['key' => $key], ['value' => $value]);
+        Cache::forget('settings.all');
+    }
+
+    /** حساب مصروفات قطع الغيار (يُستعمل تلقائيا في الصرف للموردين) */
+    public static function partsExpenseAccountId(): ?int
+    {
+        $v = static::get(self::PARTS_EXPENSE_ACCOUNT);
+
+        return $v ? (int) $v : null;
+    }
+
+    /** الحساب الذي يُحمَّل عليه الخصم المكتسب من الموردين */
+    public static function earnedDiscountAccountId(): ?int
+    {
+        $v = static::get(self::EARNED_DISCOUNT_ACCOUNT);
+
+        return $v ? (int) $v : null;
+    }
+}

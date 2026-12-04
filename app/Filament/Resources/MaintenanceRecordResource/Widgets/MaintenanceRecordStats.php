@@ -13,8 +13,8 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * بطاقات أعلى أمر العمل: قيمة العمل، المدفوع، المتبقي على الزبون، عدد الخدمات والقطع،
- * إيصالات القبض وإيصالات الصرف الخاصة بالأمر (الضغط عليها يفتح قائمة الإيصالات مفلترة على هذا الأمر).
- * المتبقي = إجمالي أمر العمل − إجمالي إيصالات القبض الخاصة به.
+ * أوامر القبض وأذونات الصرف الخاصة بالأمر (الضغط عليها يفتح قائمة الإيصالات مفلترة على هذا الأمر).
+ * المتبقي = إجمالي أمر العمل − إجمالي أوامر القبض الخاصة به.
  */
 class MaintenanceRecordStats extends StatsOverviewWidget
 {
@@ -35,7 +35,7 @@ class MaintenanceRecordStats extends StatsOverviewWidget
     protected function getStats(): array
     {
         /** @var MaintenanceRecord $order */
-        $order = $this->record;
+        $order = $this->record?->fresh();
         if (! $order) {
             return [];
         }
@@ -48,15 +48,17 @@ class MaintenanceRecordStats extends StatsOverviewWidget
         $expenseCount = (clone $expense)->count();
         $expenseTotal = round((float) (clone $expense)->sum('amount'), 3);
         $remaining = $order->remainingAmount();
+        $servicesTotal = round((float) $order->services()->sum('price'), 3);
+        $partsTotal = round((float) $order->partUsages()->get()->sum(fn($p) => $p->quantity * $p->unit_price), 3);
         $canSeeReceipts = (bool) auth()->user()?->can('view_any_treasury');
         $filter = ['tableFilters' => ['maintenance_record' => ['maintenance_record_id' => $order->id]]];
 
-        $incomeStat = Stat::make('إيصالات القبض', $incomeCount)
-            ->description('اضغط لعرض إيصالات القبض الخاصة بالأمر')
+        $incomeStat = Stat::make('أوامر القبض', $incomeCount)
+            ->description('اضغط لعرض أوامر القبض الخاصة بالأمر')
             ->descriptionIcon('heroicon-m-arrow-down-tray')
             ->color('info');
-        $expenseStat = Stat::make('إيصالات الصرف', $expenseCount)
-            ->description('اضغط لعرض إيصالات الصرف الخاصة بالأمر')
+        $expenseStat = Stat::make('أذونات الصرف', $expenseCount)
+            ->description('اضغط لعرض أذونات الصرف الخاصة بالأمر')
             ->descriptionIcon('heroicon-m-arrow-up-tray')
             ->color('warning');
         if ($canSeeReceipts) {
@@ -69,18 +71,28 @@ class MaintenanceRecordStats extends StatsOverviewWidget
                 ->description('إجمالي أمر العمل بعد الخصم')
                 ->color('primary'),
             Stat::make('إجمالي المدفوع', Fmt::money($paid) . ' د.ل')
-                ->description('مجموع إيصالات القبض غير الملغاة')
+                ->description('مجموع أوامر القبض غير الملغاة')
                 ->color('success'),
-            Stat::make('المتبقي على الزبون', $order->isLegacy() ? 'مسدد' : Fmt::money($remaining) . ' د.ل')
-                ->description($order->isLegacy() ? 'أمر من قبل تشغيل النظام' : 'قيمة العمل − إيصالات القبض')
+            // المتبقي دائما رقم (صفر للأوامر القديمة التي لم تُحتسب)
+            Stat::make('المتبقي على الزبون', Fmt::money($remaining) . ' د.ل')
+                ->description($order->isLegacy() ? 'أمر قديم (قبل تشغيل النظام): لم يُحتسب' : 'قيمة العمل − أوامر القبض')
                 ->color($remaining > 0 ? 'danger' : 'success'),
             Stat::make('إجمالي المصروفات', Fmt::money($expenseTotal) . ' د.ل')
-                ->description('مجموع إيصالات الصرف الخاصة بالأمر')
+                ->description('مجموع أذونات الصرف الخاصة بالأمر')
                 ->color('gray'),
-            Stat::make('عدد الخدمات', $order->serviceTypes()->count())->color('gray'),
-            Stat::make('عدد قطع الغيار', (float) $order->partUsages()->sum('quantity') + 0)
-                ->description($order->partUsages()->count() . ' سطر')
+            // تفصيل الإجمالي: خدمات − خصم + قطع = قيمة العمل
+            Stat::make('إجمالي الخدمات', Fmt::money($servicesTotal) . ' د.ل')
+                ->description($order->services()->count() . ' خدمة — قبل الخصم')
                 ->color('gray'),
+            Stat::make('الخصم', Fmt::money($order->discount) . ' د.ل')
+                ->description('الخدمات بعد الخصم: ' . Fmt::money(max(0, $servicesTotal - (float) $order->discount)) . ' د.ل')
+                ->color('gray'),
+            Stat::make('إجمالي قطع الغيار', Fmt::money($partsTotal) . ' د.ل')
+                ->description($order->partUsages()->count() . ' سطر — بسعر الزبون')
+                ->color('gray'),
+            Stat::make('الخصم المكتسب من الموردين', Fmt::money($order->earned_discount) . ' د.ل')
+                ->description('إيراد للشركة، لا يغيّر قيمة القطع ولا ما يدفعه الزبون')
+                ->color('success'),
             $incomeStat,
             $expenseStat,
         ];

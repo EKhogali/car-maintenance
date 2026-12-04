@@ -19,7 +19,7 @@ use Filament\Pages\Page;
 /**
  * كشف حركة حساب من دليل الحسابات: رصيد أول المدة (الرصيد الافتتاحي + ما قبل الفترة)،
  * ثم كل إيصال غير ملغى على الحساب بالمدين والدائن والرصيد، مع الطباعة والتصدير.
- * الحساب المدين (مصروف، أصول) يزيد بإيصالات الصرف، والدائن (إيراد، خصوم، حقوق ملكية) يزيد بإيصالات القبض.
+ * الحساب المدين (مصروف، أصول) يزيد بأذونات الصرف، والدائن (إيراد، خصوم، حقوق ملكية) يزيد بأوامر القبض.
  */
 class AccountStatement extends Page implements HasForms
 {
@@ -111,9 +111,46 @@ class AccountStatement extends Page implements HasForms
         $totalDebit = 0;
         $totalCredit = 0;
         $lines = [];
-        foreach ($rows as $r) {
+
+        // حساب الخصم المكتسب: كل أمر صيانة فيه خصم مكتسب يظهر كحركة دائنة (إيراد) بتاريخ الأمر
+        $discountOrders = $account->earnedDiscountOrders()
+            ?->with(['car.customer', 'earnedDiscountSupplier'])
+            ->when($from, fn($q) => $q->whereDate('service_date', '>=', $from))
+            ->when($to, fn($q) => $q->whereDate('service_date', '<=', $to))
+            ->get() ?? collect();
+
+        $events = $rows->map(fn($r) => ['date' => (string) $r->transaction_date, 'id' => $r->id, 'kind' => 'receipt', 'model' => $r])
+            ->concat($discountOrders->map(fn($o) => ['date' => (string) $o->service_date, 'id' => $o->id, 'kind' => 'discount', 'model' => $o]))
+            ->sortBy([['date', 'asc'], ['kind', 'asc'], ['id', 'asc']]);
+
+        foreach ($events as $ev) {
+            if ($ev['kind'] === 'discount') {
+                $o = $ev['model'];
+                $credit = (float) $o->earned_discount;
+                $balance += $creditNature ? $credit : -$credit;
+                $totalCredit += $credit;
+                $customer = $o->car?->customer;
+                $lines[] = [
+                    'date' => Fmt::date($o->service_date),
+                    'receipt_id' => '—',
+                    'receipt_url' => null,
+                    'type' => 'خصم مكتسب',
+                    'party' => $o->earnedDiscountSupplier?->name ?? '-',
+                    'party_url' => null,
+                    'order_id' => $o->id,
+                    'order_url' => MaintenanceRecordResource::getUrl('edit', ['record' => $o->id]),
+                    'purpose' => 'خصم مكتسب من المورد على أمر الصيانة',
+                    'debit' => 0,
+                    'credit' => $credit,
+                    'balance' => $balance,
+                ];
+
+                continue;
+            }
+
+            $r = $ev['model'];
             $amount = (float) $r->amount;
-            // من جهة الحساب: إيصال الصرف مدين، وإيصال القبض دائن
+            // من جهة الحساب: إذن الصرف مدين، وأمر القبض دائن
             $debit = $r->type === 'expense' ? $amount : 0;
             $credit = $r->type === 'income' ? $amount : 0;
             $balance += $creditNature ? $credit - $debit : $debit - $credit;

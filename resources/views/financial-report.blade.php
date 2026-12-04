@@ -39,7 +39,6 @@
                     <th class="px-4 py-2 text-left text-xs font-bold uppercase">{{ __('report.account') }}</th>
                     <th class="px-4 py-2 text-left text-xs font-bold uppercase">{{ __('report.type') }}</th>
                     <th class="px-4 py-2 text-left text-xs font-bold uppercase">{{ __('report.amount') }}</th>
-                    <th class="px-4 py-2 text-left text-xs font-bold uppercase">{{ __('report.tags') }}</th>
                 </tr>
             </thead>
             <tbody class="bg-white divide-y divide-gray-200">
@@ -49,7 +48,6 @@
                         <td class="px-4 py-2">{{ $tx->account->name ?? '' }}</td>
                         <td class="px-4 py-2">{{ __("report.{$tx->type}") }}</td>
                         <td class="px-4 py-2">{{ number_format($tx->amount, 3) }}</td>
-                        <td class="px-4 py-2">{{ $tx->tags->pluck('name')->join(', ') }}</td>
                     </tr>
                 @empty
                     <tr>

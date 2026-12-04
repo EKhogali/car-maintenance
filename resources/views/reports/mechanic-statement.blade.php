@@ -19,7 +19,7 @@
         <div style="text-align:center; font-weight: bold; font-size: 17px; margin: 10px 0;">
             {{ $statement ? 'كشف حساب الفني: ' . $statement['mechanic']?->name : 'مستحقات الفنيين' }}
         </div>
-        <div style="margin-bottom: 8px;">تاريخ الطباعة: <bdi>{{ now()->format(Fmt::DATETIME) }}</bdi></div>
+        <div style="margin-bottom: 8px;">تاريخ الطباعة: <bdi>{{ now()->format(Fmt::DATETIME) }}</bdi> — طبع بواسطة: {{ auth()->user()?->name }}</div>
     @endif
 
     @if ($statement)
@@ -92,8 +92,8 @@
 
     @unless ($print)
         <p style="margin-top: 8px; font-size: 12px; color: #6E6E6E;">
-            يُثبت استحقاق الفني عن أمر الصيانة تلقائيا عندما يغطي المحصَّل من الزبون (الدفعة المقدمة + إيصالات القبض المؤكدة) نصيب الفني.
-            والصرف للفني يكون بإيصال صرف تختار فيه الفني.
+            يُثبت استحقاق الفني عن أمر الصيانة تلقائيا عندما يغطي المحصَّل من الزبون (الدفعة المقدمة + أوامر القبض المؤكدة) نصيب الفني.
+            والصرف للفني يكون بإذن صرف تختار فيه الفني.
         </p>
     @endunless
 </div>

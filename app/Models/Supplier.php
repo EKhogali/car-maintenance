@@ -28,7 +28,7 @@ class Supplier extends Model
             ->value('total');
     }
 
-    /** المصروف فعلا لهذا المورد (إيصالات صرف غير ملغاة) لكل الأوامر أو لأمر معين */
+    /** المصروف فعلا لهذا المورد (أذونات صرف غير ملغاة) لكل الأوامر أو لأمر معين */
     public function paidTotal(?int $maintenanceRecordId = null): float
     {
         return (float) $this->payments()

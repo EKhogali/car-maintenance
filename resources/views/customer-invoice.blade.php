@@ -126,13 +126,13 @@
             </tr>
         @endif
         @php
-            // المدفوع بإيصالات القبض المرتبطة بالأمر (غير الملغاة)، ثم المتبقي على الزبون = المستحق − الدفعة المقدمة − الإيصالات
+            // المدفوع بأوامر القبض المرتبطة بالأمر (غير الملغاة)، ثم المتبقي على الزبون = المستحق − الدفعة المقدمة − الإيصالات
             $receiptsPaid = round($record->paidAmount() - (float) $record->advance_payment, 3);
             $remaining = round(($serviceTotal + $partsTotal) - $record->discount - $record->paidAmount(), 3);
         @endphp
         @if($receiptsPaid > 0)
             <tr>
-                <td style="padding: 5px;"><strong>المدفوع بإيصالات قبض:</strong></td>
+                <td style="padding: 5px;"><strong>المدفوع بأوامر قبض:</strong></td>
                 <td style="padding: 5px;"><bdi>{{ number_format($receiptsPaid, 3) }}</bdi> د.ل</td>
             </tr>
         @endif
@@ -160,7 +160,7 @@
         <div>الموقع الإلكتروني: www.aqssat.ly</div>
         <div>البريد الإلكتروني: cars@aqssat.ly</div>
         <div>الهـواتف: 0918043777 / 0928043777</div>
-        <div style="color: #888;">{{ now()->format(\App\Support\Fmt::DATETIME) }}</div>
+        <div style="color: #888;">{{ now()->format(\App\Support\Fmt::DATETIME) }} — طبع بواسطة: {{ auth()->user()?->name }}</div>
     </div>
 
 

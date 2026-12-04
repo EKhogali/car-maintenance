@@ -6,6 +6,7 @@ use App\Filament\Resources\TreasuryResource\Pages;
 use App\Models\Account;
 use App\Models\MaintenanceRecord;
 use App\Models\ReceiptType;
+use App\Models\Setting;
 use App\Models\Treasury;
 use BezhanSalleh\FilamentShield\Contracts\HasShieldPermissions;
 use Filament\Forms;
@@ -24,7 +25,7 @@ class TreasuryResource extends Resource implements HasShieldPermissions
 
     protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';
 
-    /** null = كل الحركات، 'income' = إيصالات القبض، 'expense' = إيصالات الصرف */
+    /** null = كل الحركات، 'income' = أوامر القبض، 'expense' = أذونات الصرف */
     public static function receiptType(): ?string
     {
         return null;
@@ -78,7 +79,7 @@ class TreasuryResource extends Resource implements HasShieldPermissions
     }
 
     /**
-     * هل يظهر حقل "أمر الصيانة" في النموذج؟ في إيصال القبض لا يظهر:
+     * هل يظهر حقل "أمر الصيانة" في النموذج؟ في أمر القبض لا يظهر:
      * الإيصال المضاف من داخل أمر الصيانة يرتبط به تلقائيا، والمضاف من شاشة الإيصالات لا يرتبط بأمر.
      */
     public static function showsMaintenanceRecordField(): bool
@@ -124,6 +125,14 @@ class TreasuryResource extends Resource implements HasShieldPermissions
         foreach (array_slice($fields, $i + 2) as $f) {
             $set($f, 0);
         }
+    }
+
+    /** هل الحساب مقفل على حساب مصروفات قطع الغيار؟ (إذن صرف لمورد وفي الإعدادات حساب محدد) */
+    public static function lockedToPartsAccount(callable $get): bool
+    {
+        return (static::receiptType() ?? $get('type')) === 'expense'
+            && filled($get('supplier_id'))
+            && Setting::partsExpenseAccountId() !== null;
     }
 
     public static function maintenanceRecordLabel(?MaintenanceRecord $r): ?string
@@ -218,8 +227,8 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                         ->required(fn(?Treasury $record) => $record === null)
                         ->native(false),
 
-                    // الحساب: إيصال القبض لا يقبل إلا حسابات من نوع "إيراد" في دليل الحسابات،
-                    // وإيصال الصرف لا يقبل حسابات الإيراد. إن لم يوجد الحساب يُضاف من هنا مباشرة (لمن يملك صلاحية إضافة الحسابات).
+                    // الحساب: أمر القبض لا يقبل إلا حسابات من نوع "إيراد" في دليل الحسابات،
+                    // وإذن الصرف لا يقبل حسابات الإيراد. إن لم يوجد الحساب يُضاف من هنا مباشرة (لمن يملك صلاحية إضافة الحسابات).
                     Forms\Components\Select::make('account_id')
                         ->label(__('treasury.account'))
                         ->relationship('account', 'name', fn(Builder $query, callable $get) => $query
@@ -229,9 +238,14 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                         ->searchable()
                         ->preload()
                         ->required()
-                        ->helperText(fn(callable $get) => (static::receiptType() ?? $get('type')) === 'income'
-                            ? 'تظهر هنا حسابات الإيراد فقط (حسب نوع الحساب في دليل الحسابات).'
-                            : null)
+                        // الصرف لمورد: الحساب تلقائي (مصروفات قطع الغيار من الإعدادات العامة) وغير قابل للتعديل
+                        ->disabled(fn(callable $get) => static::lockedToPartsAccount($get))
+                        ->dehydrated(true)
+                        ->helperText(fn(callable $get) => static::lockedToPartsAccount($get)
+                            ? 'حساب مصروفات قطع الغيار (من الإعدادات العامة) ولا يمكن تغييره عند الصرف لمورد.'
+                            : ((static::receiptType() ?? $get('type')) === 'income'
+                                ? 'تظهر هنا حسابات الإيراد فقط (حسب نوع الحساب في دليل الحسابات).'
+                                : null))
                         ->rule(fn(callable $get, ?Treasury $record) => function (string $attribute, $value, \Closure $fail) use ($get, $record) {
                             $type = static::receiptType() ?? $get('type');
                             // الإيصالات القديمة تبقى بحسابها كما هو ما لم يُغيَّر
@@ -240,8 +254,8 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                             }
                             if ($value && $type && ! Account::query()->forReceipt($type)->whereKey($value)->exists()) {
                                 $fail($type === 'income'
-                                    ? 'إيصال القبض يقبل حسابات الإيراد فقط.'
-                                    : 'لا يمكن استعمال حساب إيراد في إيصال الصرف.');
+                                    ? 'أمر القبض يقبل حسابات الإيراد فقط.'
+                                    : 'لا يمكن استعمال حساب إيراد في إذن الصرف.');
                             }
                         })
                         ->createOptionForm(fn(callable $get) => AccountResource::fields(static::receiptType() ?? $get('type')))
@@ -249,7 +263,7 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                             ->modalHeading('إضافة حساب')
                             ->visible(fn() => (bool) auth()->user()?->can('create', Account::class))),
 
-                    // إيصال القبض: رقم الأمر لا يظهر كحقل؛ يُؤخذ من الرابط عند الإضافة من داخل أمر الصيانة
+                    // أمر القبض: رقم الأمر لا يظهر كحقل؛ يُؤخذ من الرابط عند الإضافة من داخل أمر الصيانة
                     Forms\Components\Hidden::make('maintenance_record_id')
                         ->default(fn() => request()->query('maintenance_record_id'))
                         ->visible(fn() => !static::showsMaintenanceRecordField()),
@@ -297,12 +311,20 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                         ))
                         ->columnSpanFull(),
 
-                    // إيصال الصرف قد يكون لمورد (قيمة قطع) أو لفني (صرف مستحقاته)
+                    // إذن الصرف قد يكون لمورد (قيمة قطع) أو لفني (صرف مستحقاته)
                     Forms\Components\Select::make('supplier_id')
                         ->label('المورد')
                         ->relationship('supplier', 'name')
                         ->searchable()
                         ->preload()
+                        ->default(fn() => request()->query('supplier_id'))
+                        ->live()
+                        ->afterStateUpdated(function ($state, callable $set) {
+                            // اختيار مورد يثبّت حساب مصروفات قطع الغيار تلقائيا
+                            if (filled($state) && ($acc = Setting::partsExpenseAccountId())) {
+                                $set('account_id', $acc);
+                            }
+                        })
                         ->visible(fn() => static::receiptType() !== 'income'),
 
                     Forms\Components\Select::make('mechanic_id')
@@ -310,6 +332,7 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                         ->relationship('mechanic', 'name')
                         ->searchable()
                         ->preload()
+                        ->default(fn() => request()->query('mechanic_id'))
                         ->visible(fn() => static::receiptType() !== 'income'),
 
                     // "وذلك عن": سبب القيمة، يظهر في الإيصال المطبوع تحت التفقيط

@@ -13,6 +13,11 @@
             <span class="tr-value">{{ number_format($totals['expense'], 3) }} <small>د.ل</small></span>
             <span class="tr-sub">{{ number_format($totals['expense_count']) }} إيصال</span>
         </div>
+        <div class="tr-card tr-in">
+            <span class="tr-label">الخصم المكتسب (إيراد غير نقدي)</span>
+            <span class="tr-value">{{ number_format($totals['earned_discount'], 3) }} <small>د.ل</small></span>
+            <span class="tr-sub">من خصومات الموردين على أوامر الصيانة في الفترة</span>
+        </div>
         <div class="tr-card tr-net">
             <span class="tr-label">الصافي (قبض − صرف)</span>
             <span class="tr-value">{{ number_format($totals['net'], 3) }} <small>د.ل</small></span>

@@ -21,7 +21,7 @@
 
     <div style="margin-bottom: 8px;">
         الفترة: من <bdi>{{ Fmt::date($ledger['from']) }}</bdi> إلى <bdi>{{ Fmt::date($ledger['to']) }}</bdi>
-        @if ($print) — تاريخ الطباعة: <bdi>{{ now()->format(Fmt::DATETIME) }}</bdi> @endif
+        @if ($print) — تاريخ الطباعة: <bdi>{{ now()->format(Fmt::DATETIME) }}</bdi> — طبع بواسطة: {{ auth()->user()?->name }} @endif
     </div>
 
     <table style="width: 100%; border-collapse: collapse; text-align: center;">

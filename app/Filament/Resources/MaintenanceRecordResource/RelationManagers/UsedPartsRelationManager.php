@@ -57,12 +57,12 @@ class UsedPartsRelationManager extends RelationManager
                     ->label('الإجمالي للزبون')
                     ->state(fn($record) => $record->lineTotal())
                     ->formatStateUsing(fn($state) => number_format((float) $state, 3) . ' د.ل'),
-                // للقراءة فقط: تُعلَّم تلقائيا عند "دفعة لمورد"، وتُلغى العلامة إن أُلغي إيصال الصرف
+                // للقراءة فقط: تُعلَّم تلقائيا عند "دفعة لمورد"، وتُلغى العلامة إن أُلغي إذن الصرف
                 Tables\Columns\CheckboxColumn::make('paid_to_supplier')
                     ->label('مدفوع للمورد')
                     ->state(fn($record) => $record->isPaidToSupplier())
                     ->disabled()
-                    ->tooltip(fn($record) => $record->isPaidToSupplier() ? 'إيصال الصرف رقم ' . $record->supplier_receipt_id : 'لم يُدفع ثمنها للمورد بعد'),
+                    ->tooltip(fn($record) => $record->isPaidToSupplier() ? 'إذن الصرف رقم ' . $record->supplier_receipt_id : 'لم يُدفع ثمنها للمورد بعد'),
             ])
             ->modifyQueryUsing(fn($query) => $query->with(['part', 'supplier', 'supplierReceipt']))
             ->headerActions([
@@ -70,7 +70,7 @@ class UsedPartsRelationManager extends RelationManager
                     ->after(fn($livewire) => $livewire->dispatch('refreshOrderStats')),
             ])
             ->actions([
-                // القطعة المدفوعة للمورد لا تُعدَّل ولا تُلغى (حتى لا يختلف مبلغ إيصال الصرف عن قطعه)
+                // القطعة المدفوعة للمورد لا تُعدَّل ولا تُلغى (حتى لا يختلف مبلغ إذن الصرف عن قطعه)
                 Tables\Actions\EditAction::make()
                     ->hidden(fn($record) => $record->isPaidToSupplier())
                     ->after(fn($livewire) => $livewire->dispatch('refreshOrderStats')),

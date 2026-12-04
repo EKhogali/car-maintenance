@@ -1,5 +1,5 @@
 {{--
-    إيصال القبض / الصرف المطبوع.
+    أمر القبض / الصرف المطبوع.
     - بلا ألوان تعبئة (حدود فقط) لتوفير الحبر
     - $copies: نسخة أو نسختان في أمر طباعة واحد (كل نسخة في صفحة)
     - تاريخ الطباعة وعدد مرات الطباعة يظهران أسفل كل نسخة
@@ -19,7 +19,9 @@
     $split = collect(\App\Models\Treasury::PAYMENT_SPLIT)
         ->map(fn($label, $field) => ['label' => $label, 'value' => (float) $receipt->{$field}])
         ->filter(fn($row) => $row['value'] > 0);
-    $remaining = ($isIncome && $order && ! $order->isLegacy()) ? $order->remainingAmount() : null;
+    // المتبقي على الزبون بعد هذا القبض (صفر للأمر القديم الذي لم يُحتسب)
+    $remaining = ($isIncome && $order) ? $order->remainingAmount() : null;
+    $creatorName = $receipt->creator?->name;
     $cell = 'padding: 7px 8px; border: 1px solid #555;';
     $label = $cell . ' width: 26%; font-weight: bold;';
 @endphp
@@ -51,9 +53,9 @@
 
         <!-- عنوان الإيصال -->
         <div style="text-align:center; font-weight: bold; font-size: 19px; margin: 12px 0 8px; ">
-            <span style="border: 1.5px solid #000; padding: 4px 28px; display:inline-block;">{{ $isIncome ? 'إيصال قبض' : 'إيصال صرف' }}</span>
+            <span style="border: 1.5px solid #000; padding: 4px 28px; display:inline-block;">{{ $isIncome ? 'أمر قبض' : 'إذن صرف' }}</span>
             @if ($copies > 1)
-                <div style="font-size: 12px; font-weight: normal; margin-top: 4px;">النسخة {{ $copy === 1 ? 'الأولى' : 'الثانية' }}</div>
+                <div style="font-size: 12px; font-weight: normal; margin-top: 4px;">{{ $copy === 1 ? 'نسخة الشركة' : 'نسخة الزبون' }}</div>
             @endif
         </div>
 
@@ -91,6 +93,12 @@
                 <td style="{{ $label }}">المبلغ:</td>
                 <td style="{{ $cell }} font-size: 16px;"><strong><bdi class="n">{{ Fmt::money($receipt->amount) }}</bdi> د.ل</strong></td>
             </tr>
+            @if (! is_null($remaining))
+                <tr>
+                    <td style="{{ $label }}">المتبقي على الزبون:</td>
+                    <td style="{{ $cell }}"><strong><bdi class="n">{{ Fmt::money($remaining) }}</bdi> د.ل</strong> (لأمر الصيانة رقم <bdi class="n">{{ $order->id }}</bdi>)</td>
+                </tr>
+            @endif
             <!-- التفقيط تحت المبلغ وقبل طريقة الدفع -->
             <tr>
                 <td style="{{ $label }}">المبلغ كتابة:</td>
@@ -105,12 +113,6 @@
                 <tr>
                     <td style="{{ $label }}">المرجع:</td>
                     <td style="{{ $cell }}">{{ $receipt->reference }}</td>
-                </tr>
-            @endif
-            @if (! is_null($remaining))
-                <tr>
-                    <td style="{{ $label }}">المتبقي على الزبون:</td>
-                    <td style="{{ $cell }}"><strong><bdi class="n">{{ Fmt::money($remaining) }}</bdi> د.ل</strong> (لأمر الصيانة رقم <bdi class="n">{{ $order->id }}</bdi>)</td>
                 </tr>
             @endif
         </table>
@@ -134,7 +136,12 @@
 
         <!-- التوقيع: أمين الخزينة وحده على اليسار، بلا خط تحته (مساحة فارغة للتوقيع) -->
         <div style="display: flex; justify-content: flex-end; margin-top: 40px;">
-            <div style="text-align: center; min-width: 200px; font-weight: bold; padding-bottom: 50px;">أمين الخزينة</div>
+            <div style="text-align: center; min-width: 200px; font-weight: bold; padding-bottom: 50px;">
+                @if ($creatorName)
+                    <div style="font-weight: normal; margin-bottom: 4px;">{{ $creatorName }}</div>
+                @endif
+                أمين الخزينة
+            </div>
         </div>
 
         <!-- التذييل: بيانات التواصل (من الإيصال الورقي للشركة)، ثم تاريخ الطباعة وعددها -->
@@ -148,6 +155,8 @@
             </div>
             <div style="font-size: 11px; margin-top: 4px;">
                 تاريخ الطباعة: <bdi class="n">{{ now()->format(Fmt::DATETIME) }}</bdi>
+                — طبع بواسطة: {{ auth()->user()?->name ?? '-' }}
+                @if ($creatorName) — أدخل السجل: {{ $creatorName }} @endif
                 — عدد مرات الطباعة: <bdi class="n">{{ $printNo }}</bdi>
                 @if ($copies > 1) — عدد النسخ: <bdi class="n">{{ $copies }}</bdi> @endif
             </div>

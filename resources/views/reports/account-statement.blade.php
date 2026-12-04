@@ -28,7 +28,7 @@
             @if ($st['opening_date']) بتاريخ <bdi>{{ $st['opening_date'] }}</bdi> @endif
             <br>
             الفترة: من <bdi>{{ Fmt::date($st['from']) }}</bdi> إلى <bdi>{{ Fmt::date($st['to']) }}</bdi>
-            @if ($print) — تاريخ الطباعة: <bdi>{{ now()->format(Fmt::DATETIME) }}</bdi> @endif
+            @if ($print) — تاريخ الطباعة: <bdi>{{ now()->format(Fmt::DATETIME) }}</bdi> — طبع بواسطة: {{ auth()->user()?->name }} @endif
         </div>
 
         <table style="width: 100%; border-collapse: collapse; text-align: center;">
@@ -54,7 +54,7 @@
                     <tr>
                         <td style="{{ $cell }}"><bdi>{{ $r['date'] }}</bdi></td>
                         <td style="{{ $cell }}">
-                            @if ($print) <bdi>{{ $r['receipt_id'] }}</bdi> @else <a href="{{ $r['receipt_url'] }}" style="{{ $link }}"><bdi>{{ $r['receipt_id'] }}</bdi></a> @endif
+                            @if ($print || ! $r['receipt_url']) <bdi>{{ $r['receipt_id'] }}</bdi> @else <a href="{{ $r['receipt_url'] }}" style="{{ $link }}"><bdi>{{ $r['receipt_id'] }}</bdi></a> @endif
                         </td>
                         <td style="{{ $cell }}">{{ $r['type'] }}</td>
                         <td style="{{ $cell }}">

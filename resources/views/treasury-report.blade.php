@@ -14,7 +14,7 @@
             <p style="margin:0;">مركز الصيانة فرع جنزور</p>
         </div>
         <div style="text-align:left; font-size:12px; line-height:1.7;">
-            <div>تاريخ الطباعة: <strong>{{ now()->format(\App\Support\Fmt::DATETIME) }}</strong></div>
+            <div>تاريخ الطباعة: <strong>{{ now()->format(\App\Support\Fmt::DATETIME) }}</strong> — طبع بواسطة: <strong>{{ auth()->user()?->name }}</strong></div>
             <div>بواسطة: <strong>{{ auth()->user()?->name }}</strong></div>
         </div>
     </div>
@@ -34,6 +34,7 @@
             <td style="{{ $cell }}"><strong>إجمالي القبض:</strong> {{ number_format($totals['income'], 3) }} د.ل ({{ $totals['income_count'] }} إيصال)</td>
             <td style="{{ $cell }}"><strong>إجمالي الصرف:</strong> {{ number_format($totals['expense'], 3) }} د.ل ({{ $totals['expense_count'] }} إيصال)</td>
             <td style="{{ $cell }}"><strong>الصافي:</strong> {{ number_format($totals['net'], 3) }} د.ل</td>
+            <td style="{{ $cell }}"><strong>الخصم المكتسب (إيراد):</strong> {{ number_format($totals['earned_discount'], 3) }} د.ل</td>
         </tr>
     </table>
 

@@ -50,8 +50,8 @@ class Account extends Model
     }
 
     /**
-     * طبيعة الحساب: الإيراد والخصوم وحقوق الملكية دائنة (يزيد رصيدها بإيصالات القبض)،
-     * والمصروف والأصول وغير المحدد مدينة (يزيد رصيدها بإيصالات الصرف).
+     * طبيعة الحساب: الإيراد والخصوم وحقوق الملكية دائنة (يزيد رصيدها بأوامر القبض)،
+     * والمصروف والأصول وغير المحدد مدينة (يزيد رصيدها بأذونات الصرف).
      */
     public function isCreditNature(): bool
     {
@@ -67,11 +67,33 @@ class Account extends Model
             ->when($this->opening_date, fn($q, $d) => $q->whereDate('transaction_date', '>=', $d));
     }
 
+    /** هل هذا هو حساب الخصم المكتسب (الإعدادات العامة)؟ يُحمَّل عليه الخصم الذي يقدمه الموردون على أوامر الصيانة */
+    public function isEarnedDiscountAccount(): bool
+    {
+        return $this->id && (int) $this->id === Setting::earnedDiscountAccountId();
+    }
+
+    /** أوامر الصيانة التي فيها خصم مكتسب، من تاريخ الرصيد الافتتاحي فما بعد (لحساب الخصم المكتسب فقط) */
+    public function earnedDiscountOrders(): ?Builder
+    {
+        if (! $this->isEarnedDiscountAccount()) {
+            return null;
+        }
+
+        return MaintenanceRecord::query()
+            ->where('earned_discount', '>', 0)
+            ->when($this->opening_date, fn($q, $d) => $q->whereDate('service_date', '>=', $d));
+    }
+
     /** الرصيد قبل تاريخ معين = الرصيد الافتتاحي + أثر الحركات قبله (بلا تاريخ = الرصيد الحالي) */
     public function balanceBefore(?string $date): float
     {
         $q = $this->movements()->when($date, fn($q) => $q->whereDate('transaction_date', '<', $date));
         $income = (float) (clone $q)->where('type', 'income')->sum('amount');
+        // الخصم المكتسب إيراد (دائن) على حسابه
+        $income += (float) ($this->earnedDiscountOrders()
+            ?->when($date, fn($q) => $q->whereDate('service_date', '<', $date))
+            ->sum('earned_discount') ?? 0);
         $expense = (float) (clone $q)->where('type', 'expense')->sum('amount');
         $net = $this->isCreditNature() ? $income - $expense : $expense - $income;
 

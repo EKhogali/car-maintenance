@@ -22,6 +22,8 @@ class MaintenanceRecord extends Model
         'description',
         'cost',
         'discount',
+        'earned_discount',            // خصم يقدمه المورد على فاتورة القطع (إيراد مكتسب)
+        'earned_discount_supplier_id',
         'due',
         'status',
         'next_service_date',
@@ -37,6 +39,12 @@ class MaintenanceRecord extends Model
 
     protected static function booted(): void
     {
+        // الإجماليات لم تعد حقولا في النموذج (تُحسب من الخدمات والقطع)، فيبدأ الأمر الجديد بصفر
+        static::creating(function (self $order) {
+            $order->cost ??= 0;
+            $order->due ??= 0;
+        });
+
         // تعديل الدفعة المقدمة أو الفني أو النسبة قد يغير استحقاق الفني
         static::saved(fn(self $order) => MechanicAccrual::syncFor($order));
     }
@@ -67,13 +75,15 @@ class MaintenanceRecord extends Model
         // Total Supervisor Amount (G + H + M)
         $supervisorAmount = $supervisorFromParts +  $supervisorFromDiscountedService;
 
-        // Total Due = Discounted Service Total + Parts Total
-        $due = $discountedServiceTotal + $partsTotal;
+        // Total Due = Discounted Service Total + Parts Total − الدفعة المقدمة القديمة (إن وُجدت)
+        // الخصم المكتسب لا يدخل هنا: هو خصم من المورد لا من الزبون
+        $due = max(0, $discountedServiceTotal + $partsTotal - (float) $advance);
 
         // Company Share = Due - Advance Payment - Parts Total - Mechanic Share - Supervisor Share
         $companyAmount = round(($discountedServiceTotal + ($partsTotal * 0.1))   - $mechanicAmount - $supervisorAmount, 3);
 // dd($discountedServiceTotal , $partsTotal, $partsTotal * 0.1   , $mechanicAmount , $supervisorAmount, $companyAmount);
         // Update Model Fields
+        $this->cost = $servicesTotal; // إجمالي الخدمات قبل الخصم
         $this->services_total = $servicesTotal;
         $this->parts_total = $partsTotal;
         $this->mechanic_amount = $mechanicAmount;
@@ -169,7 +179,7 @@ class MaintenanceRecord extends Model
     }
 
     /**
-     * المحصَّل من الزبون على هذا الأمر = الدفعة المقدمة (الطريقة القديمة) + إيصالات القبض المرتبطة بالأمر.
+     * المحصَّل من الزبون على هذا الأمر = الدفعة المقدمة (الطريقة القديمة) + أوامر القبض المرتبطة بالأمر.
      * $confirmedOnly: المؤكدة فقط (لإثبات استحقاق الفني)، وإلا فكل غير الملغاة (لعرض المتبقي).
      */
     public function paidAmount(bool $confirmedOnly = false): float
@@ -198,14 +208,14 @@ class MaintenanceRecord extends Model
         return $query->whereDate('service_date', '>=', static::receivablesStartDate());
     }
 
-    /** إجمالي إيصالات القبض غير الملغاة المرتبطة بهذا الأمر */
+    /** إجمالي أوامر القبض غير الملغاة المرتبطة بهذا الأمر */
     public function incomeReceiptsTotal(): float
     {
         return round((float) $this->receipts()->where('type', 'income')->effective()->sum('amount'), 3);
     }
 
     /**
-     * المتبقي على الزبون لهذا الأمر = إجمالي أمر العمل (المستحق) − إجمالي إيصالات القبض الخاصة بالأمر.
+     * المتبقي على الزبون لهذا الأمر = إجمالي أمر العمل (المستحق) − إجمالي أوامر القبض الخاصة بالأمر.
      * (المستحق يُحسب في النموذج بعد طرح الخصم والدفعة المقدمة القديمة، فلا تُطرح الدفعة المقدمة مرة ثانية.)
      * الأوامر القديمة (قبل تشغيل النظام) مسددة: المتبقي صفر.
      */
@@ -228,6 +238,12 @@ class MaintenanceRecord extends Model
             self::STATUS_IN_PROGRESS => 'قيد التنفيذ',
             self::STATUS_COMPLETED => 'مكتمل',
         ];
+    }
+
+    /** المورد الذي قدّم الخصم المكتسب */
+    public function earnedDiscountSupplier()
+    {
+        return $this->belongsTo(Supplier::class, 'earned_discount_supplier_id');
     }
 
     /** الموردون الذين اشتُريت منهم قطع هذا الأمر */

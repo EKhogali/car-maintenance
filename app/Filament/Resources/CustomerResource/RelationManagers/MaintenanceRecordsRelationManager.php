@@ -56,7 +56,7 @@ class MaintenanceRecordsRelationManager extends RelationManager
                     ->default(0),
                 Tables\Columns\TextColumn::make('remaining')->label('المتبقي')
                     ->state(fn(MaintenanceRecord $r) => $r->isLegacy() ? 0 : round((float) $r->due - (float) $r->income_total, 3))
-                    ->formatStateUsing(fn($state, MaintenanceRecord $r) => $r->isLegacy() ? 'مسدد (قديم)' : Fmt::money($state) . ' د.ل')
+                    ->formatStateUsing(fn($state, MaintenanceRecord $r) => Fmt::money($state) . ' د.ل')
                     ->color(fn($state) => $state > 0 ? 'danger' : 'success'),
                 Tables\Columns\IconColumn::make('settled')->label('خالص')->boolean()
                     ->state(fn(MaintenanceRecord $r) => $r->isLegacy() || round((float) $r->due - (float) $r->income_total, 3) <= 0),

@@ -53,9 +53,7 @@ class CarResource extends Resource
             ->searchable()
             ->required(),
 
-        Forms\Components\TextInput::make('make')
-            ->label(__('car.make'))
-            ->required(),
+        \App\Filament\Resources\CarMakeResource::select(),
 
         Forms\Components\TextInput::make('model')
             ->label(__('car.model'))

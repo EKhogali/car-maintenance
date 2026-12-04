@@ -17,7 +17,7 @@ class CarRelationManager extends RelationManager
     public function form(Form $form): Form
 {
     return $form->schema([
-        Forms\Components\TextInput::make('make')->required()->label(__('car.make')),
+        \App\Filament\Resources\CarMakeResource::select(),
         Forms\Components\TextInput::make('model')->required()->label(__('car.model')),
         Forms\Components\TextInput::make('year')->numeric()->required()->label(__('car.year')),
         Forms\Components\TextInput::make('license_plate')->required()->label(__('car.license_plate')),

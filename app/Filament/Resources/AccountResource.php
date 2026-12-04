@@ -21,7 +21,7 @@ class AccountResource extends Resource
 
     /**
      * حقول الحساب، مشتركة مع "إضافة حساب" من داخل الإيصال.
-     * $receiptType: عند الإضافة من إيصال قبض يكون النوع "إيراد" إجباريا، ومن إيصال صرف لا يُقبل "إيراد".
+     * $receiptType: عند الإضافة من أمر قبض يكون النوع "إيراد" إجباريا، ومن إذن صرف لا يُقبل "إيراد".
      */
     public static function fields(?string $receiptType = null): array
     {
@@ -46,7 +46,7 @@ class AccountResource extends Resource
                     default => null,
                 })
                 ->required()
-                ->helperText('إيصالات القبض لا تقبل إلا حسابات الإيراد.'),
+                ->helperText('أوامر القبض لا تقبل إلا حسابات الإيراد.'),
             Forms\Components\TextInput::make('opening_balance')
                 ->label('الرصيد الافتتاحي')
                 ->numeric()

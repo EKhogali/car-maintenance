@@ -5,7 +5,7 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\IncomeReceiptResource\Pages;
 
 /**
- * شاشة وقائمة مستقلة لـإيصالات القبض. نفس جدول الخزينة ونفس الترقيم، مفلترة بالنوع.
+ * شاشة وقائمة مستقلة لـأوامر القبض. نفس جدول الخزينة ونفس الترقيم، مفلترة بالنوع.
  * الصلاحيات تتبع TreasuryPolicy (صلاحيات الخزينة الحالية).
  */
 class IncomeReceiptResource extends TreasuryResource
@@ -33,16 +33,16 @@ class IncomeReceiptResource extends TreasuryResource
 
     public static function getNavigationLabel(): string
     {
-        return 'إيصالات القبض';
+        return 'أوامر القبض';
     }
 
     public static function getModelLabel(): string
     {
-        return 'إيصال قبض';
+        return 'أمر قبض';
     }
 
     public static function getPluralModelLabel(): string
     {
-        return 'إيصالات القبض';
+        return 'أوامر القبض';
     }
 }

@@ -45,7 +45,7 @@ class CustomerOrderStats extends StatsOverviewWidget
                 ->color('primary')
                 ->url($ordersUrl()),
             Stat::make('إجمالي المدفوع', Fmt::money($s['paid']) . ' د.ل')
-                ->description('إيصالات القبض غير الملغاة')
+                ->description('أوامر القبض غير الملغاة')
                 ->color('success'),
             Stat::make('المتبقي على الزبون', Fmt::money($s['remaining']) . ' د.ل')
                 ->description('الأوامر القديمة قبل تشغيل النظام تُعتبر مسددة')

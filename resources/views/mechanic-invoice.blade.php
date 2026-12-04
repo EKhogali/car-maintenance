@@ -88,7 +88,7 @@
         <div>www.aqssat.ly</div>
         <div>cars@aqssat.ly</div>
         <div>الهـواتف: 0918043777 / 0928043777</div>
-        <div style="color:#888;">{{ now()->format(\App\Support\Fmt::DATETIME) }}</div>
+        <div style="color:#888;">{{ now()->format(\App\Support\Fmt::DATETIME) }} — طبع بواسطة: {{ auth()->user()?->name }}</div>
     </div>
 
 </div>

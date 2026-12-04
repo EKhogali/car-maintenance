@@ -13,7 +13,7 @@ class MaintenanceRecordPart extends Model
         'maintenance_record_id',
         'part_id',
         'supplier_id',  // المورد الذي اشتُريت منه القطعة
-        'supplier_receipt_id', // إيصال الصرف الذي دُفع به ثمنها للمورد
+        'supplier_receipt_id', // إذن الصرف الذي دُفع به ثمنها للمورد
         'part_name',
         'quantity',
         'cost_price',   // سعر التكلفة (فاتورة الشراء) - داخلي فقط، لا يظهر في المطبوعات
@@ -47,13 +47,13 @@ class MaintenanceRecordPart extends Model
         return $this->belongsTo(Part::class);
     }
 
-    /** إيصال الصرف الذي دُفع به ثمن هذه القطعة للمورد */
+    /** إذن الصرف الذي دُفع به ثمن هذه القطعة للمورد */
     public function supplierReceipt()
     {
         return $this->belongsTo(Treasury::class, 'supplier_receipt_id');
     }
 
-    /** مدفوع ثمنها للمورد = مرتبطة بإيصال صرف غير ملغى */
+    /** مدفوع ثمنها للمورد = مرتبطة بإذن صرف غير ملغى */
     public function isPaidToSupplier(): bool
     {
         return $this->supplier_receipt_id !== null

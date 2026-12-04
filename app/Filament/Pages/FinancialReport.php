@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 
 /**
- * تقرير الخزينة: كل إيصالات القبض والصرف مع فلاتر (الفترة، النوع، الحالة، الحساب، طريقة الدفع،
+ * تقرير الخزينة: كل أوامر القبض والصرف مع فلاتر (الفترة، النوع، الحالة، الحساب، طريقة الدفع،
  * المستخدم، الارتباط بأمر صيانة، الوسوم)، وإجماليات القبض والصرف والصافي، وطباعة التقرير بنفس الفلاتر.
  * (حلت محل صفحة "التقرير المالي" القديمة التي كانت معطلة؛ الرابط admin/financial-report نفسه.)
  */
@@ -58,7 +58,7 @@ class FinancialReport extends Page implements HasTable
         }
 
         return $table
-            ->query(Treasury::query()->with(['account', 'maintenanceRecord.car.customer', 'creator', 'tags']))
+            ->query(Treasury::query()->with(['account', 'maintenanceRecord.car.customer', 'creator']))
             ->columns([
                 Tables\Columns\TextColumn::make('id')->label('رقم الإيصال')->sortable()->searchable(),
                 Tables\Columns\TextColumn::make('transaction_date')->label('التاريخ')->date()->sortable(),
@@ -131,12 +131,6 @@ class FinancialReport extends Page implements HasTable
                         true: fn(Builder $q) => $q->whereNotNull('maintenance_record_id'),
                         false: fn(Builder $q) => $q->whereNull('maintenance_record_id'),
                     ),
-
-                Tables\Filters\SelectFilter::make('tags')
-                    ->label('الوسوم')
-                    ->relationship('tags', 'name')
-                    ->multiple()
-                    ->preload(),
             ])
             ->filtersLayout(Tables\Enums\FiltersLayout::AboveContentCollapsible)
             ->filtersFormColumns(4)
@@ -172,10 +166,18 @@ class FinancialReport extends Page implements HasTable
         $income = $sum('income', 'amount');
         $expense = $sum('expense', 'amount');
 
+        // الخصم المكتسب من الموردين: إيراد غير نقدي (لا يدخل الخزينة)، يُعرض منفصلا للفترة المختارة
+        $period = $this->tableFilters['period'] ?? [];
+        $earned = (float) \App\Models\MaintenanceRecord::query()
+            ->when($period['from'] ?? null, fn($q, $d) => $q->whereDate('service_date', '>=', $d))
+            ->when($period['to'] ?? null, fn($q, $d) => $q->whereDate('service_date', '<=', $d))
+            ->sum('earned_discount');
+
         return [
             'income' => $income,
             'expense' => $expense,
             'net' => $income - $expense,
+            'earned_discount' => $earned,
             'income_count' => (clone $base)->where('type', 'income')->count(),
             'expense_count' => (clone $base)->where('type', 'expense')->count(),
             'split' => $split,

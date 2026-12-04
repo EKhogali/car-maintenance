@@ -5,7 +5,7 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\ExpenseReceiptResource\Pages;
 
 /**
- * شاشة وقائمة مستقلة لـإيصالات الصرف. نفس جدول الخزينة ونفس الترقيم، مفلترة بالنوع.
+ * شاشة وقائمة مستقلة لـأذونات الصرف. نفس جدول الخزينة ونفس الترقيم، مفلترة بالنوع.
  * الصلاحيات تتبع TreasuryPolicy (صلاحيات الخزينة الحالية).
  */
 class ExpenseReceiptResource extends TreasuryResource
@@ -33,16 +33,16 @@ class ExpenseReceiptResource extends TreasuryResource
 
     public static function getNavigationLabel(): string
     {
-        return 'إيصالات الصرف';
+        return 'أذونات الصرف';
     }
 
     public static function getModelLabel(): string
     {
-        return 'إيصال صرف';
+        return 'إذن صرف';
     }
 
     public static function getPluralModelLabel(): string
     {
-        return 'إيصالات الصرف';
+        return 'أذونات الصرف';
     }
 }
