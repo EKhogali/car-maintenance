@@ -54,12 +54,13 @@ class MaintenanceRecordStats extends StatsOverviewWidget
         $canSeeReceipts = (bool) auth()->user()?->can('view_any_treasury');
         $filter = ['tableFilters' => ['maintenance_record' => ['maintenance_record_id' => $order->id]]];
 
-        $incomeStat = Stat::make('أوامر القبض', $incomeCount)
-            ->description('اضغط لعرض أوامر القبض الخاصة بالأمر')
+        // بطاقتا المدفوع والمصروفات تحملان العدد، والضغط عليهما يفتح القائمة مفلترة على هذا الأمر
+        $incomeStat = Stat::make('إجمالي المقبوضات', Fmt::money($paid) . ' د.ل')
+            ->description($incomeCount . ' أمر قبض — اضغط للعرض')
             ->descriptionIcon('heroicon-m-arrow-down-tray')
-            ->color('info');
-        $expenseStat = Stat::make('أذونات الصرف', $expenseCount)
-            ->description('اضغط لعرض أذونات الصرف الخاصة بالأمر')
+            ->color('success');
+        $expenseStat = Stat::make('إجمالي المصروفات', Fmt::money($expenseTotal) . ' د.ل')
+            ->description($expenseCount . ' إذن صرف — اضغط للعرض')
             ->descriptionIcon('heroicon-m-arrow-up-tray')
             ->color('warning');
         if ($canSeeReceipts) {
@@ -71,16 +72,12 @@ class MaintenanceRecordStats extends StatsOverviewWidget
             Stat::make('قيمة العمل', Fmt::money($order->due) . ' د.ل')
                 ->description('إجمالي أمر العمل بعد الخصم')
                 ->color('primary'),
-            Stat::make('إجمالي المدفوع', Fmt::money($paid) . ' د.ل')
-                ->description('مجموع أوامر القبض غير الملغاة')
-                ->color('success'),
+            $incomeStat,
             // المتبقي دائما رقم (صفر للأوامر القديمة التي لم تُحتسب)
             Stat::make('المتبقي على الزبون', Fmt::money($remaining) . ' د.ل')
                 ->description($order->isLegacy() ? 'أمر قديم (قبل تشغيل النظام): لم يُحتسب' : 'قيمة العمل − أوامر القبض')
                 ->color($remaining > 0 ? 'danger' : 'success'),
-            Stat::make('إجمالي المصروفات', Fmt::money($expenseTotal) . ' د.ل')
-                ->description('مجموع أذونات الصرف الخاصة بالأمر')
-                ->color('gray'),
+            $expenseStat,
             // تفصيل الإجمالي: خدمات − خصم + قطع = قيمة العمل
             Stat::make('إجمالي الخدمات', Fmt::money($servicesTotal) . ' د.ل')
                 ->description($order->services()->count() . ' خدمة — قبل الخصم')
@@ -103,8 +100,6 @@ class MaintenanceRecordStats extends StatsOverviewWidget
             Stat::make('الخصم المكتسب من الموردين', Fmt::money($order->earned_discount) . ' د.ل')
                 ->description('إيراد للشركة، لا يغيّر قيمة القطع ولا ما يدفعه الزبون')
                 ->color('success'),
-            $incomeStat,
-            $expenseStat,
         ];
     }
 }

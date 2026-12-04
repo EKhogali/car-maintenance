@@ -47,7 +47,7 @@ class QuickAccessCards extends Widget
                 [Pages\FinancialReport::class, 'تقرير الخزينة', 'القبض والصرف والصافي حسب الفترة والحساب، مع الطباعة', 'heroicon-o-chart-pie', null],
                 [Pages\AccountStatement::class, 'كشف حركة حساب', 'حركة أي حساب برصيده الافتتاحي ومدينه ودائنه، مع الطباعة', 'heroicon-o-document-chart-bar', null],
                 [Pages\PaymentMethodLedger::class, 'حسابات طرق الدفع', 'الأستاذ المساعد للنقدي والصكوك والحوالات والبطاقات', 'heroicon-o-book-open', null],
-                [Pages\MechanicStatement::class, 'مستحقات الفنيين', 'المستحق والمدفوع والمطلوب لكل فني', 'heroicon-o-user-circle', null],
+                [Pages\MechanicStatement::class, 'كشف حساب فني', 'اختر الفني والفترة (من - إلى): المستحق والمدفوع والرصيد، مع الطباعة', 'heroicon-o-user-circle', null],
                 [Resources\MechanicResource::class, 'تقارير الفنيين', 'تقرير فترة لكل فني من قائمة الفنيين', 'heroicon-o-document-chart-bar', null],
             ]],
             'البيانات الرئيسية' => ['الزبائن والسيارات والفنيون والقطع والخدمات', 'heroicon-o-circle-stack', [

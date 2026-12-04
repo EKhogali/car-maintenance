@@ -36,8 +36,9 @@ class ServicesRelationManager extends RelationManager
         return $form->schema([
             Forms\Components\Select::make('service_type_id')
                 ->label('الخدمة')
-                ->options(fn() => ServiceCategory::with('serviceTypes')->get()
-                    ->flatMap(fn($c) => $c->serviceTypes->mapWithKeys(fn($t) => [$t->id => $c->name . ' - ' . $t->name]))
+                // مفاتيح الخيارات = رقم الخدمة الحقيقي (لا flatMap لأنه يعيد ترقيم المفاتيح)
+                ->options(fn() => ServiceType::with('category')->orderBy('name')->get()
+                    ->mapWithKeys(fn($t) => [$t->id => trim(($t->category?->name ? $t->category->name . ' - ' : '') . $t->name)])
                     ->all())
                 ->searchable()
                 ->required()

@@ -10,23 +10,17 @@
 @endphp
 <div class="fi-dashboard-home-btn" style="margin-inline-end: 1rem; display: flex; gap: .5rem;">
     @unless ($onDashboard)
-        <x-filament::button
-            tag="button"
+        <button
             type="button"
-            icon="heroicon-o-arrow-right"
-            color="gray"
+            class="fi-btn fi-btn-color-gray fi-color-gray fi-size-md"
             title="الرجوع إلى الصفحة السابقة"
-            style="white-space: nowrap;"
-            x-data
-            x-on:click="
-                try {
-                    if (document.referrer && new URL(document.referrer).origin === window.location.origin && history.length > 1) { history.back(); return; }
-                } catch (e) {}
-                window.location.href = @js($dashboardUrl);
-            "
+            data-home="{{ $dashboardUrl }}"
+            style="white-space: nowrap; display: inline-flex; align-items: center; gap: .4rem; padding: .5rem .9rem; border-radius: .5rem; border: 1px solid #cbd5e1; background: #fff; font-weight: 600; cursor: pointer;"
+            onclick="(function (btn) { var ok = false; try { ok = document.referrer && new URL(document.referrer).origin === window.location.origin && window.history.length > 1; } catch (e) {} if (ok) { window.history.back(); } else { window.location.href = btn.getAttribute('data-home'); } })(this)"
         >
+            <x-heroicon-o-arrow-right style="width: 1.1rem; height: 1.1rem;" />
             رجوع
-        </x-filament::button>
+        </button>
     @endunless
 
     <x-filament::button

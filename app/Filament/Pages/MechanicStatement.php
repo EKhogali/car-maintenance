@@ -29,7 +29,7 @@ class MechanicStatement extends Page implements HasForms
 
     protected static ?int $navigationSort = 13;
 
-    protected static ?string $title = 'مستحقات الفنيين';
+    protected static ?string $title = 'كشف حساب فني';
 
     public ?array $filters = [];
 
@@ -40,7 +40,7 @@ class MechanicStatement extends Page implements HasForms
 
     public static function getNavigationLabel(): string
     {
-        return 'مستحقات الفنيين';
+        return 'كشف حساب فني';
     }
 
     public static function canAccess(): bool
@@ -64,7 +64,7 @@ class MechanicStatement extends Page implements HasForms
             ->columns(3)
             ->schema([
                 Forms\Components\Select::make('mechanic_id')
-                    ->label('الفني (اتركه فارغا لملخص كل الفنيين)')
+                    ->label('الفني (اتركه فارغا لملخص أرصدة كل الفنيين)')
                     ->options(Mechanic::query()->orderBy('name')->pluck('name', 'id'))
                     ->searchable()
                     ->live(),
