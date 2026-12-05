@@ -63,7 +63,7 @@ class UsedPartsRelationManager extends RelationManager
                     ->label('مدفوع للمورد')
                     ->state(fn($record) => $record->isPaidToSupplier())
                     ->disabled()
-                    ->tooltip(fn($record) => $record->isPaidToSupplier() ? 'إذن الصرف رقم ' . $record->supplier_receipt_id : 'لم يُدفع ثمنها للمورد بعد'),
+                    ->tooltip(fn($record) => $record->isPaidToSupplier() ? 'إذن الصرف رقم ' . ($record->supplierReceipt?->display_no ?? $record->supplier_receipt_id) : 'لم يُدفع ثمنها للمورد بعد'),
             ])
             ->modifyQueryUsing(fn($query) => $query->with(['part', 'supplier', 'supplierReceipt']))
             ->headerActions([

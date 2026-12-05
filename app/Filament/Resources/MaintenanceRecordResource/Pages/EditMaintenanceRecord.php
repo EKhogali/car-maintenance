@@ -319,7 +319,7 @@ class EditMaintenanceRecord extends EditRecord
                     return;
                 }
 
-                Notification::make()->title('أُنشئ إذن الصرف رقم ' . $receipt->id . '، اكتب "وذلك عن" ثم أكّده واطبعه')->success()->send();
+                Notification::make()->title('أُنشئ إذن الصرف (مسودة، يأخذ رقمه عند الاعتماد)، اكتب "وذلك عن" ثم أكّده واطبعه')->success()->send();
                 $this->redirect(ExpenseReceiptResource::getUrl('edit', ['record' => $receipt]));
             });
     }

@@ -47,7 +47,7 @@
                     <td style="{{ $cell }}"><bdi>{{ $line->quantity }}</bdi></td>
                     <td style="{{ $cell }}"><bdi>{{ Fmt::money($price) }}</bdi></td>
                     <td style="{{ $cell }}"><bdi>{{ Fmt::money($price * $line->quantity) }}</bdi></td>
-                    <td style="{{ $cell }}">{{ $line->isPaidToSupplier() ? "☑ نعم (إيصال " . $line->supplier_receipt_id . ")" : "☐ لا" }}</td>
+                    <td style="{{ $cell }}">{{ $line->isPaidToSupplier() ? "☑ نعم (إيصال " . ($line->supplierReceipt?->display_no ?? $line->supplier_receipt_id) . ")" : "☐ لا" }}</td>
                 </tr>
             @endforeach
         </tbody>

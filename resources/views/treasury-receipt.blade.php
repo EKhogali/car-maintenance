@@ -61,7 +61,7 @@
 
         <!-- رقم الإيصال والتاريخ محاذيان لليمين -->
         <div style="text-align:right; line-height: 1.9; margin-bottom: 8px;">
-            <div>رقم الإيصال: <strong><bdi class="n">{{ $receipt->id }}</bdi></strong></div>
+            <div>رقم الإيصال: <strong><bdi class="n">{{ $receipt->display_no }}</bdi></strong></div>
             <div>التاريخ: <strong><bdi class="n">{{ Fmt::date($receipt->transaction_date) }}</bdi></strong></div>
         </div>
 

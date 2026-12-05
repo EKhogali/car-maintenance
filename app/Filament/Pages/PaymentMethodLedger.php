@@ -114,7 +114,7 @@ class PaymentMethodLedger extends Page implements HasForms
 
             $lines[] = [
                 'date' => Fmt::date($r->transaction_date),
-                'receipt_id' => $r->id,
+                'receipt_id' => $r->display_no,
                 'receipt_url' => ($r->type === 'income' ? IncomeReceiptResource::class : ExpenseReceiptResource::class)::getUrl('view', ['record' => $r->id]),
                 'type' => $r->type === 'income' ? 'قبض' : 'صرف',
                 'party' => $customer?->name ?? $r->supplier?->name ?? $r->mechanic?->name ?? '-',

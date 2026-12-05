@@ -199,8 +199,8 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                 ->columns(2)
                 ->schema([
                     Forms\Components\Placeholder::make('auto_receipt_no')
-                        ->label('رقم الإيصال الآلي')
-                        ->content(fn($record) => $record?->id ?? 'يُنشأ تلقائيا عند الحفظ'),
+                        ->label('الرقم التسلسلي')
+                        ->content(fn($record) => $record?->display_no ?? 'يُعطى عند اعتماد الإيصال'),
 
                     Forms\Components\Placeholder::make('status_label')
                         ->label('الحالة')
@@ -423,8 +423,10 @@ class TreasuryResource extends Resource implements HasShieldPermissions
     public static function table(Table $table): Table
     {
         return $table->columns([
-            Tables\Columns\TextColumn::make('id')
-                ->label('رقم الإيصال الآلي')
+            // الرقم التسلسلي للمعتمد فقط (على طريقة أودو)؛ المسودة بلا رقم
+            Tables\Columns\TextColumn::make('serial_no')
+                ->label('الرقم التسلسلي')
+                ->placeholder('مسودة')
                 ->sortable()
                 ->searchable(),
 

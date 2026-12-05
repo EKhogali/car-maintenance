@@ -60,7 +60,7 @@ class FinancialReport extends Page implements HasTable
         return $table
             ->query(Treasury::query()->with(['account', 'maintenanceRecord.car.customer', 'creator']))
             ->columns([
-                Tables\Columns\TextColumn::make('id')->label('رقم الإيصال')->sortable()->searchable(),
+                Tables\Columns\TextColumn::make('serial_no')->label('الرقم التسلسلي')->placeholder('مسودة')->sortable()->searchable(),
                 Tables\Columns\TextColumn::make('transaction_date')->label('التاريخ')->date()->sortable(),
                 Tables\Columns\TextColumn::make('type')->label('النوع')->badge()
                     ->formatStateUsing(fn($state) => $state === 'income' ? 'قبض' : 'صرف')

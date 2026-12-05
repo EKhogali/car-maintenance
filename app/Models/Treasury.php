@@ -146,12 +146,29 @@ class Treasury extends Model
         return $this->status === self::STATUS_CANCELLED;
     }
 
+    /** الاعتماد: هنا فقط يأخذ الإيصال رقمه التسلسلي (تسلسل مستقل لكل نوع، بلا فجوات، على طريقة أودو) */
     public function confirm(): void
     {
-        $this->status = self::STATUS_CONFIRMED;
-        $this->confirmed_at = now();
-        $this->confirmed_by = auth()->id();
-        $this->save();
+        \Illuminate\Support\Facades\DB::transaction(function () {
+            if ($this->serial_no === null) {
+                $max = static::query()->where('type', $this->type)->lockForUpdate()->max('serial_no');
+                $this->serial_no = ((int) $max) + 1;
+            }
+            $this->status = self::STATUS_CONFIRMED;
+            $this->confirmed_at = now();
+            $this->confirmed_by = auth()->id();
+            $this->save();
+        });
+    }
+
+    /** الرقم الذي يُعرض للمستخدم: التسلسلي للمعتمد، و"مسودة" لما لم يُعتمد بعد */
+    public function getDisplayNoAttribute(): string
+    {
+        if ($this->serial_no !== null) {
+            return (string) $this->serial_no;
+        }
+
+        return $this->status === self::STATUS_CANCELLED ? 'ملغى (بلا رقم)' : 'مسودة (بلا رقم)';
     }
 
     public function cancel(?string $reason = null): void

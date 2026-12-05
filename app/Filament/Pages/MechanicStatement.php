@@ -139,7 +139,7 @@ class MechanicStatement extends Page implements HasForms
             ->get()
             ->map(fn($t) => [
                 'date' => $t->transaction_date,
-                'desc' => 'صرف بإيصال رقم ' . $t->id . ($t->purpose ? ' — ' . $t->purpose : ''),
+                'desc' => 'صرف بإيصال رقم ' . $t->display_no . ($t->purpose ? ' — ' . $t->purpose : ''),
                 'url' => ExpenseReceiptResource::getUrl('view', ['record' => $t->id]),
                 'credit' => 0.0,
                 'debit' => (float) $t->amount,
