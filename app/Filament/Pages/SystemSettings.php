@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Models\Account;
 use App\Models\Setting;
+use App\Models\Treasury;
 use Filament\Forms;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
@@ -41,6 +42,8 @@ class SystemSettings extends Page implements HasForms
             Setting::EARNED_DISCOUNT_ACCOUNT => Setting::earnedDiscountAccountId(),
             Setting::SERVICE_REVENUE_ACCOUNT => Setting::serviceRevenueAccountId(),
             Setting::MECHANIC_PAYOUT_ACCOUNT => Setting::mechanicPayoutAccountId(),
+            Setting::INCOME_SERIAL_START => Setting::serialStart('income'),
+            Setting::EXPENSE_SERIAL_START => Setting::serialStart('expense'),
         ]);
     }
 
@@ -81,6 +84,20 @@ class SystemSettings extends Page implements HasForms
                             ->required(),
                     ])
                     ->columns(2),
+
+                Forms\Components\Section::make('بداية الأرقام التسلسلية')
+                    ->description('يأخذ الإيصال رقمه عند اعتماده فقط. الرقم التالي = آخر رقم صادر + 1، ولا يقل عن البداية المكتوبة هنا. اتركه فارغا للمتابعة من آخر رقم. لا يمكن الرجوع إلى رقم سبق إصداره.')
+                    ->schema([
+                        Forms\Components\TextInput::make(Setting::INCOME_SERIAL_START)
+                            ->label('بداية أرقام أوامر القبض')
+                            ->numeric()->integer()->minValue(1)
+                            ->helperText(fn() => 'آخر رقم صادر: ' . (Treasury::where('type', 'income')->max('serial_no') ?? 'لا يوجد')),
+                        Forms\Components\TextInput::make(Setting::EXPENSE_SERIAL_START)
+                            ->label('بداية أرقام أذونات الصرف')
+                            ->numeric()->integer()->minValue(1)
+                            ->helperText(fn() => 'آخر رقم صادر: ' . (Treasury::where('type', 'expense')->max('serial_no') ?? 'لا يوجد')),
+                    ])
+                    ->columns(2),
             ]);
     }
 
@@ -89,6 +106,10 @@ class SystemSettings extends Page implements HasForms
         $data = $this->form->getState();
         foreach ([Setting::PARTS_EXPENSE_ACCOUNT, Setting::EARNED_DISCOUNT_ACCOUNT, Setting::SERVICE_REVENUE_ACCOUNT, Setting::MECHANIC_PAYOUT_ACCOUNT] as $key) {
             Setting::put($key, $data[$key] ?? null);
+        }
+
+        foreach ([Setting::INCOME_SERIAL_START, Setting::EXPENSE_SERIAL_START] as $key) {
+            Setting::put($key, filled($data[$key] ?? null) ? (int) $data[$key] : null);
         }
 
         Notification::make()->title('تم حفظ الإعدادات')->success()->send();

@@ -152,7 +152,8 @@ class Treasury extends Model
         \Illuminate\Support\Facades\DB::transaction(function () {
             if ($this->serial_no === null) {
                 $max = static::query()->where('type', $this->type)->lockForUpdate()->max('serial_no');
-                $this->serial_no = ((int) $max) + 1;
+                // الرقم التالي: بعد آخر رقم صادر، ولا يقل عن "بداية الأرقام" في الإعدادات العامة
+                $this->serial_no = max(((int) $max) + 1, (int) Setting::serialStart($this->type));
             }
             $this->status = self::STATUS_CONFIRMED;
             $this->confirmed_at = now();

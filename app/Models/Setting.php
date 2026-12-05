@@ -15,6 +15,17 @@ class Setting extends Model
     public const SERVICE_REVENUE_ACCOUNT = 'service_revenue_account_id';
     public const MECHANIC_PAYOUT_ACCOUNT = 'mechanic_payout_account_id';
 
+    public const INCOME_SERIAL_START = 'income_serial_start';
+    public const EXPENSE_SERIAL_START = 'expense_serial_start';
+
+    /** أول رقم تسلسلي يُمنح لأمر قبض (income) أو إذن صرف (expense) عند اعتماده؛ null = المتابعة من آخر رقم */
+    public static function serialStart(string $type): ?int
+    {
+        $v = static::get($type === 'income' ? self::INCOME_SERIAL_START : self::EXPENSE_SERIAL_START);
+
+        return $v ? (int) $v : null;
+    }
+
     public static function get(string $key, $default = null)
     {
         $all = Cache::rememberForever('settings.all', fn() => static::query()->pluck('value', 'key')->all());
