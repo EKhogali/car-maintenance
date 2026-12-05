@@ -37,8 +37,8 @@ class QuickAccessCards extends Widget
                 [Resources\MaintenanceRecordPartResource::class, 'قطع غيار الأوامر', 'القطع المصروفة على أوامر الصيانة', 'heroicon-o-cog', null],
             ]],
             'الخزينة' => ['أوامر القبض والصرف وتأكيدها وطباعتها', 'heroicon-o-banknotes', [
-                [Resources\IncomeReceiptResource::class, 'أوامر القبض', 'استلام دفعات الزبائن وطباعتها', 'heroicon-o-arrow-down-tray', fn() => Models\Treasury::where('type', 'income')->effective()->count()],
-                [Resources\ExpenseReceiptResource::class, 'أذونات الصرف', 'المصروفات وصرف المبالغ', 'heroicon-o-arrow-up-tray', fn() => Models\Treasury::where('type', 'expense')->effective()->count()],
+                [Resources\IncomeReceiptResource::class, 'أوامر القبض', 'استلام دفعات الزبائن وطباعتها', 'heroicon-o-arrow-down-tray', fn() => Models\Treasury::where('type', 'income')->count()],
+                [Resources\ExpenseReceiptResource::class, 'أذونات الصرف', 'المصروفات وصرف المبالغ', 'heroicon-o-arrow-up-tray', fn() => Models\Treasury::where('type', 'expense')->count()],
                 [Resources\TreasuryResource::class, 'كل حركات الخزينة', 'القبض والصرف معا في قائمة واحدة', 'heroicon-o-banknotes', null],
                 [Resources\AccountResource::class, 'الحسابات', 'دليل الحسابات وأرصدتها الافتتاحية', 'heroicon-o-building-library', fn() => Models\Account::count()],
             ]],

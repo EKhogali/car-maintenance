@@ -163,6 +163,57 @@ class Treasury extends Model
         $this->save();
     }
 
+    /**
+     * المتبقي بعد هذا الإيصال (يُطبع تحت المبلغ)، محسوبا لحظة هذا الإيصال (الإيصالات الأقدم منه وهو نفسه، غير الملغاة):
+     * - أمر قبض مرتبط بأمر صيانة: قيمة الأمر − المقبوض، والمتبقي على الزبون.
+     * - إذن صرف لمورد: ثمن قطعه (بسعر التكلفة) − المصروف له، والمتبقي للمورد (في الأمر المرتبط أو في كل الأوامر).
+     * - إذن صرف لفني في أمر: نصيبه من الأمر − المصروف له.
+     * يعيد null حين لا ينطبق (بلا أمر ولا مورد ولا فني).
+     *
+     * @return array{label: string, value: float, scope: string}|null
+     */
+    public function remainingInfo(): ?array
+    {
+        $upToThis = fn($q) => $q->where('id', '<=', $this->id)->effective();
+        $order = $this->maintenanceRecord;
+
+        if ($this->type === 'income') {
+            if (! $order) {
+                return null;
+            }
+            $paid = (float) $order->receipts()->where('type', 'income')->where($upToThis)->sum('amount');
+            $value = $order->isLegacy() ? 0.0 : round((float) $order->due - $paid, 3);
+
+            return ['label' => 'المتبقي على الزبون', 'value' => $value, 'scope' => 'لأمر الصيانة رقم ' . $order->id];
+        }
+
+        if ($this->supplier_id && $this->supplier) {
+            $orderId = $order?->id;
+            $paid = (float) static::query()->where('type', 'expense')->where('supplier_id', $this->supplier_id)
+                ->when($orderId, fn($q) => $q->where('maintenance_record_id', $orderId))
+                ->where($upToThis)->sum('amount');
+
+            return [
+                'label' => 'المتبقي للمورد',
+                'value' => round($this->supplier->purchasesTotal($orderId) - $paid, 3),
+                'scope' => $orderId ? 'لأمر الصيانة رقم ' . $orderId : 'على كل الأوامر',
+            ];
+        }
+
+        if ($this->mechanic_id && $order) {
+            $paid = (float) static::query()->where('type', 'expense')->where('mechanic_id', $this->mechanic_id)
+                ->where('maintenance_record_id', $order->id)->where($upToThis)->sum('amount');
+
+            return [
+                'label' => 'المتبقي للفني',
+                'value' => round((float) $order->mechanic_amount - $paid, 3),
+                'scope' => 'لأمر الصيانة رقم ' . $order->id,
+            ];
+        }
+
+        return null;
+    }
+
     public function markPrinted(): void
     {
         $this->printed_at ??= now();
@@ -176,6 +227,12 @@ class Treasury extends Model
         static::saving(function ($treasury) {
             if ($acc = static::lockedAccountId($treasury->type, $treasury->supplier_id, $treasury->mechanic_id, $treasury->maintenance_record_id)) {
                 $treasury->account_id = $acc;
+            }
+
+            // إن لم تُستعمل حوالة ولا بطاقة ولا صك فالمبلغ كله نقدي (حتى لو تغيّر المبلغ دون تحديث خانة النقدي)
+            $others = collect(['transfer_amount', 'card_amount', 'cheque_amount'])->sum(fn($f) => (float) ($treasury->{$f} ?? 0));
+            if ($others == 0 && $treasury->amount > 0) {
+                $treasury->cash_amount = $treasury->amount;
             }
         });
 

@@ -127,6 +127,28 @@ class TreasuryResource extends Resource implements HasShieldPermissions
         }
     }
 
+    /** المبلغ المقترح لأمر قبض جديد من داخل أمر صيانة: المتبقي على الزبون (إن كان موجبا)، وإلا فارغ */
+    public static function suggestedAmount(): ?float
+    {
+        if (static::receiptType() !== 'income' || ! ($id = request()->query('maintenance_record_id'))) {
+            return null;
+        }
+        $remaining = MaintenanceRecord::find($id)?->remainingAmount() ?? 0;
+
+        return $remaining > 0 ? $remaining : null;
+    }
+
+    /** سطر مساعد تحت المبلغ: المتبقي على الزبون قبل هذا القبض */
+    public static function remainingHint($orderId): ?string
+    {
+        if (static::receiptType() === 'expense' || blank($orderId) || ! ($order = MaintenanceRecord::find($orderId))) {
+            return null;
+        }
+
+        return 'المتبقي على الزبون في أمر الصيانة رقم ' . $order->id . ' قبل هذا القبض: '
+            . \App\Support\Fmt::money($order->remainingAmount()) . ' د.ل — اعتمد المبلغ أو اكتب ما يدفعه الزبون الآن.';
+    }
+
     /** الحساب الذي يفرضه النظام من الإعدادات العامة في هذا الإيصال (أو null إن كان الاختيار حرا) */
     public static function lockedAccount(callable $get): ?int
     {
@@ -375,11 +397,18 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                         ->minValue(0.01)
                         ->required()
                         ->prefix('د.ل')
-                        ->live(onBlur: true)
-                        ->afterStateUpdated(fn(callable $get, callable $set) => static::redistribute(null, $get, $set))
+                        // أمر قبض من داخل أمر الصيانة: القيمة المقترحة = المتبقي على الزبون، ويعدّلها المستخدم إن دفع الزبون أقل.
+                        // الحقل غير تفاعلي (بلا live) حتى لا يضيع أول ضغطة على زر الحفظ عند مغادرته؛
+                        // والنقدي يتبع المبلغ تلقائيا عند الحفظ ما لم تُستعمل حوالة أو بطاقة أو صك.
+                        ->default(fn() => static::suggestedAmount())
+                        ->helperText(fn(callable $get, ?Treasury $record) => $record ? null : static::remainingHint($get('maintenance_record_id')))
                         ->rule(fn(callable $get) => function (string $attribute, $value, \Closure $fail) use ($get) {
-                            $sum = collect(array_keys(Treasury::PAYMENT_SPLIT))
+                            $others = collect(['transfer_amount', 'card_amount', 'cheque_amount'])
                                 ->sum(fn($f) => (float) ($get($f) ?: 0));
+                            if ($others == 0) {
+                                return; // نقدي بالكامل: يتبع المبلغ
+                            }
+                            $sum = $others + (float) ($get('cash_amount') ?: 0);
                             if (round($sum, 3) !== round((float) $value, 3)) {
                                 $fail('مجموع توزيع طرق الدفع (' . number_format($sum, 3) . ') لا يساوي المبلغ (' . number_format((float) $value, 3) . ').');
                             }

@@ -19,8 +19,8 @@
     $split = collect(\App\Models\Treasury::PAYMENT_SPLIT)
         ->map(fn($label, $field) => ['label' => $label, 'value' => (float) $receipt->{$field}])
         ->filter(fn($row) => $row['value'] > 0);
-    // المتبقي على الزبون بعد هذا القبض (صفر للأمر القديم الذي لم يُحتسب)
-    $remaining = ($isIncome && $order) ? $order->remainingAmount() : null;
+    // المتبقي بعد هذا الإيصال لحظة صدوره: على الزبون (قبض) أو للمورد/الفني (صرف)
+    $remainingInfo = $receipt->remainingInfo();
     $creatorName = $receipt->creator?->name;
     $cell = 'padding: 7px 8px; border: 1px solid #555;';
     $label = $cell . ' width: 26%; font-weight: bold;';
@@ -93,10 +93,10 @@
                 <td style="{{ $label }}">المبلغ:</td>
                 <td style="{{ $cell }} font-size: 16px;"><strong><bdi class="n">{{ Fmt::money($receipt->amount) }}</bdi> د.ل</strong></td>
             </tr>
-            @if (! is_null($remaining))
+            @if ($remainingInfo)
                 <tr>
-                    <td style="{{ $label }}">المتبقي على الزبون:</td>
-                    <td style="{{ $cell }}"><strong><bdi class="n">{{ Fmt::money($remaining) }}</bdi> د.ل</strong> (لأمر الصيانة رقم <bdi class="n">{{ $order->id }}</bdi>)</td>
+                    <td style="{{ $label }} border-width: 2px;">{{ $remainingInfo['label'] }}:</td>
+                    <td style="{{ $cell }} border-width: 2px; font-size: 16px;"><strong><bdi class="n">{{ Fmt::money($remainingInfo['value']) }}</bdi> د.ل</strong> ({{ $remainingInfo['scope'] }})</td>
                 </tr>
             @endif
             <!-- التفقيط تحت المبلغ وقبل طريقة الدفع -->

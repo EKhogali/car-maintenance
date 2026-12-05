@@ -90,6 +90,8 @@ class MaintenanceRecordPartResource extends Resource
             // المورد من جدول الموردين، مع إضافة مورد جديد على الطاير من نفس الواجهة
             Forms\Components\Select::make('supplier_id')
                 ->label('المورد')
+                ->required()
+                ->validationMessages(['required' => 'اختيار المورد إجباري عند تسجيل قطعة غيار'])
                 ->relationship('supplier', 'name')
                 ->searchable()
                 ->preload()
