@@ -363,6 +363,8 @@ class MaintenanceRecordResource extends Resource
             ])
             ->filtersFormColumns(2)
             ->actions([
+                // كل الأزرار من "تعديل" فصاعدا مخفية في قائمة منسدلة تظهر بالضغط على زر "الإجراءات"
+                Tables\Actions\ActionGroup::make([
                 Tables\Actions\EditAction::make(),
 
                 Tables\Actions\Action::make('edit_pct_mechanic')
@@ -412,6 +414,7 @@ class MaintenanceRecordResource extends Resource
                     ->preview()
                     ->content(fn($record) => view('car-receive-form', ['car' => $record->car, 'record' => $record])),
                 // بقية المطبوعات (فاتورة الزبون، فاتورة الفني، التقرير المالي) في "تقارير أوامر الصيانة" من لوحة التحكم
+                ])->label('الإجراءات')->icon('heroicon-m-ellipsis-vertical')->button()->color('gray'),
             ])
             ->defaultSort('id', 'desc');
     }
