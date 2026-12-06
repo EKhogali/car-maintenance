@@ -60,7 +60,7 @@ class LinesRelationManager extends RelationManager
                 Tables\Columns\TextColumn::make('part.name')->label('القطعة'),
                 Tables\Columns\TextColumn::make('quantity')->label('الكمية'),
                 Tables\Columns\TextColumn::make('cost_price')->label('سعر التكلفة')->formatStateUsing($money),
-                Tables\Columns\TextColumn::make('total')->label('الإجمالي')->state(fn($r) => $r->total())->formatStateUsing($money),
+                Tables\Columns\TextColumn::make('total')->label('الإجمالي')->state(fn($record) => $record->total())->formatStateUsing($money),
                 Tables\Columns\TextColumn::make('order')->label('أمر الصيانة')
                     ->state(fn(PurchaseInvoiceLine $r) => $r->isAssigned() ? '#' . $r->orderPart->maintenance_record_id : null)
                     ->placeholder('غير مدرج')
