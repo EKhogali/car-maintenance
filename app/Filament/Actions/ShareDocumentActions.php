@@ -18,10 +18,14 @@ use Illuminate\Support\Facades\Mail;
  */
 class ShareDocumentActions
 {
+    /** أزرار الإرسال (واتساب/بريد) مخفية مؤقتا */
+    public const ENABLED = false;
+
     /** @param \Closure():array{type:string,id:int,name:?string,phone:?string,email:?string,title:string} $resolve */
     public static function make(\Closure $resolve): array
     {
-        return [static::whatsapp($resolve), static::email($resolve)];
+        // مخفية مؤقتا بقرار المستخدم (ستعود لاحقا): غيّر ENABLED إلى true لإظهارها
+        return array_map(fn(Action $a) => $a->hidden(! static::ENABLED), [static::whatsapp($resolve), static::email($resolve)]);
     }
 
     /** أرقام ليبيا: 09x → 2189x ، و+218 → 218 */

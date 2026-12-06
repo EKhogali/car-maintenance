@@ -34,14 +34,14 @@
         .oc-banner-no { font-size: 1.9rem; font-weight: 800; color: #1B2A6B; line-height: 1.3; }
         .oc-banner-sub { font-size: .95rem; color: #475569; }
         .dark .oc-banner-no { color: #e5edf7; }
-        .oc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: .6rem; }
-        .oc-card { background: #fff; border: 1px solid #e2e8f0; border-radius: .6rem; padding: .55rem .8rem; border-right: 4px solid #94a3b8; }
+        .oc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); grid-auto-rows: 1fr; gap: .6rem; }
+        .oc-card { display: flex; flex-direction: column; background: #fff; border: 1px solid #e2e8f0; border-radius: .6rem; padding: .55rem .8rem; border-right: 4px solid #94a3b8; }
         .oc-primary { border-right-color: #2A7FC0; } .oc-success { border-right-color: #10b981; } .oc-danger { border-right-color: #f43f5e; }
         .oc-warning { border-right-color: #f59e0b; } .oc-info { border-right-color: #3AA6D8; }
         .oc-title { font-size: .72rem; color: #64748b; }
         .oc-value { font-size: 1.05rem; font-weight: 700; color: #1B2A6B; line-height: 1.5; }
         .oc-sub { font-size: .7rem; color: #64748b; line-height: 1.3; }
-        .oc-btns { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .4rem; }
+        .oc-btns { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: auto; padding-top: .4rem; }
         .oc-btn { font-size: .72rem; padding: .18rem .55rem; border-radius: .4rem; border: 1px solid #cbd5e1; background: #f8fafc; color: #1B2A6B; text-decoration: none; cursor: pointer; }
         .oc-btn:hover { background: #eef6fc; }
         .oc-btn-primary { background: #2A7FC0; border-color: #2A7FC0; color: #fff; }

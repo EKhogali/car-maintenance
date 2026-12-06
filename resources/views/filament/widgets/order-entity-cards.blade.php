@@ -18,7 +18,7 @@
     </div>
 
     <style>
-        .oe-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .75rem; }
+        .oe-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: .75rem; }
         .oe-card { border: 1px solid #cfe3f3; border-radius: .7rem; padding: .7rem .9rem; background: #fbfdff; }
         .oe-kind { font-size: .7rem; color: #64748b; letter-spacing: .02em; }
         .oe-badge { background: #1B2A6B; color: #fff; border-radius: .6rem; padding: 0 .45rem; margin-inline-start: .3rem; font-size: .65rem; }
