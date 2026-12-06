@@ -65,8 +65,8 @@ class MaintenanceRecord extends Model
 
         $discountedServiceTotal = max(0, $servicesTotal - $discount); // C = A - B
 
-        // E = Discounted Service Total * Mechanic Percentage / 100
-        $mechanicAmount = round($discountedServiceTotal * $mechanicPct / 100, 3);
+        // E = إجمالي الخدمات (قبل الخصم) × نسبة الفني / 100: الخصم الذي تمنحه الإدارة للزبون لا يمس أتعاب الفني
+        $mechanicAmount = round($servicesTotal * $mechanicPct / 100, 3);
 // dd($servicesTotal, $discount, $discountedServiceTotal, $mechanicAmount);
         // G = Supervisor share from parts (10% of F)
         $supervisorFromParts = round($partsTotal * 0.10, 3)  * 0.1;
@@ -231,6 +231,14 @@ class MaintenanceRecord extends Model
         }
 
         return round((float) $this->due - $this->incomeReceiptsTotal(), 3);
+    }
+
+    /** المتبقي للفني عن هذا الأمر = نصيبه − المصروف له (أذونات صرف غير ملغاة مرتبطة بالأمر) */
+    public function mechanicRemainingAmount(): float
+    {
+        $paid = (float) $this->receipts()->where('type', 'expense')->whereNotNull('mechanic_id')->effective()->sum('amount');
+
+        return round((float) $this->mechanic_amount - $paid, 3);
     }
 
     /** حالة الأمر: قيد التنفيذ / مكتمل */

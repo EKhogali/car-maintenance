@@ -34,16 +34,20 @@ class QuickAccessCards extends Widget
         return [
             'أوامر الصيانة' => ['استلام السيارات وأوامر الصيانة وطباعتها', 'heroicon-o-wrench-screwdriver', [
                 [Resources\MaintenanceRecordResource::class, 'أوامر الصيانة', 'إنشاء ومتابعة أوامر الصيانة والفواتير', 'heroicon-o-wrench-screwdriver', fn() => Models\MaintenanceRecord::count()],
-                [Resources\MaintenanceRecordPartResource::class, 'قطع غيار الأوامر', 'القطع المصروفة على أوامر الصيانة', 'heroicon-o-cog', null],
+            ]],
+            'المشتريات' => ['فواتير المشتريات من الموردين والدفع لهم', 'heroicon-o-shopping-cart', [
+                [Resources\PurchaseInvoiceResource::class, 'فواتير المشتريات', 'بنود القطع المشتراة بسعر التكلفة، وإدراجها في أوامر الصيانة، والدفع للمورد', 'heroicon-o-shopping-cart', fn() => Models\PurchaseInvoice::count()],
             ]],
             'الخزينة' => ['أوامر القبض والصرف وتأكيدها وطباعتها', 'heroicon-o-banknotes', [
                 [Resources\IncomeReceiptResource::class, 'أوامر القبض', 'استلام دفعات الزبائن وطباعتها', 'heroicon-o-arrow-down-tray', fn() => Models\Treasury::where('type', 'income')->count()],
                 [Resources\ExpenseReceiptResource::class, 'أذونات الصرف', 'المصروفات وصرف المبالغ', 'heroicon-o-arrow-up-tray', fn() => Models\Treasury::where('type', 'expense')->count()],
                 [Resources\TreasuryResource::class, 'كل حركات الخزينة', 'القبض والصرف معا في قائمة واحدة', 'heroicon-o-banknotes', null],
+                [Pages\ReceiptReview::class, 'مراجعة وربط الإيصالات', 'إيصالات الحساب الوسيط: ربطها بأمر صيانة وتوجيهها إلى حساب', 'heroicon-o-link', null],
                 [Resources\AccountResource::class, 'الحسابات', 'دليل الحسابات وأرصدتها الافتتاحية', 'heroicon-o-building-library', fn() => Models\Account::count()],
             ]],
             'التقارير' => ['تقارير قابلة للتصفية والطباعة', 'heroicon-o-chart-bar', [
                 [Pages\MaintenanceReports::class, 'تقارير أوامر الصيانة', 'اختر أمر صيانة بالفلاتر ثم اطبع تقريره: مالي، فني، فاتورة الزبون...', 'heroicon-o-document-text', null],
+                [Resources\MaintenanceRecordPartResource::class, 'تقرير قطع غيار الأوامر', 'القطع المصروفة على أوامر الصيانة بمورديها وأسعارها وحالة الدفع (للقراءة فقط)', 'heroicon-o-cog', null],
                 [Pages\FinancialReport::class, 'تقرير الخزينة', 'القبض والصرف والصافي حسب الفترة والحساب، مع الطباعة', 'heroicon-o-chart-pie', null],
                 [Pages\AccountStatement::class, 'كشف حركة حساب', 'حركة أي حساب برصيده الافتتاحي ومدينه ودائنه، مع الطباعة', 'heroicon-o-document-chart-bar', null],
                 [Pages\PaymentMethodLedger::class, 'حسابات طرق الدفع', 'الأستاذ المساعد للنقدي والصكوك والحوالات والبطاقات', 'heroicon-o-book-open', null],

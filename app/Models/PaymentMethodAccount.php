@@ -29,7 +29,7 @@ class PaymentMethodAccount extends Model
     public function movements(): Builder
     {
         return Treasury::query()
-            ->effective()
+            ->counted(Treasury::$includeDraftsInReports)
             ->where($this->method, '>', 0)
             ->when($this->opening_date, fn($q, $d) => $q->whereDate('transaction_date', '>=', $d));
     }

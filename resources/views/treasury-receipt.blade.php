@@ -14,7 +14,7 @@
     $order = $receipt->maintenanceRecord;
     $customer = $order?->car?->customer;
     $party = $isIncome
-        ? ($customer?->name ?? $receipt->account->name ?? '-')
+        ? ($receipt->customer?->name ?? $customer?->name ?? $receipt->account->name ?? '-')
         : ($receipt->supplier?->name ?? $receipt->mechanic?->name ?? $customer?->name ?? $receipt->account->name ?? '-');
     $split = collect(\App\Models\Treasury::PAYMENT_SPLIT)
         ->map(fn($label, $field) => ['label' => $label, 'value' => (float) $receipt->{$field}])
@@ -59,6 +59,9 @@
             @endif
         </div>
 
+        @if (! $receipt->isConfirmed())
+            <div style="text-align:center; font-size: 12px; margin-bottom: 4px;">إيصال مؤقت غير معتمد (مرجع داخلي <bdi class="n">{{ $receipt->id }}</bdi>)</div>
+        @endif
         <!-- رقم الإيصال والتاريخ محاذيان لليمين -->
         <div style="text-align:right; line-height: 1.9; margin-bottom: 8px;">
             <div>رقم الإيصال: <strong><bdi class="n">{{ $receipt->display_no }}</bdi></strong></div>

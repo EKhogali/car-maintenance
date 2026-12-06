@@ -36,7 +36,7 @@ class TreasuryResource extends Resource implements HasShieldPermissions
         return [
             'view', 'view_any', 'create', 'update', 'restore', 'restore_any', 'replicate',
             'reorder', 'delete', 'delete_any', 'force_delete', 'force_delete_any',
-            'confirm', 'cancel', 'change_date',
+            'confirm', 'cancel', 'unconfirm', 'change_date',
         ];
     }
 
@@ -58,7 +58,7 @@ class TreasuryResource extends Resource implements HasShieldPermissions
             ->label('طباعة الإيصال')
             ->icon('heroicon-o-printer')
             ->color('gray')
-            ->visible(fn(?Treasury $record) => $record?->status === Treasury::STATUS_DRAFT)
+            ->visible(fn(?Treasury $record) => $record?->status === Treasury::STATUS_DRAFT && ! $record->canPrintDraft())
             ->modalIcon('heroicon-o-printer')
             ->modalHeading('الإيصال ما زال مسودة')
             ->modalDescription(fn(?Treasury $record) => Gate::allows('confirm', $record)
@@ -130,23 +130,51 @@ class TreasuryResource extends Resource implements HasShieldPermissions
     /** المبلغ المقترح لأمر قبض جديد من داخل أمر صيانة: المتبقي على الزبون (إن كان موجبا)، وإلا فارغ */
     public static function suggestedAmount(): ?float
     {
-        if (static::receiptType() !== 'income' || ! ($id = request()->query('maintenance_record_id'))) {
+        if (! ($id = request()->query('maintenance_record_id'))) {
             return null;
         }
-        $remaining = MaintenanceRecord::find($id)?->remainingAmount() ?? 0;
+        $order = MaintenanceRecord::find($id);
+
+        // قبض: المتبقي على الزبون. صرف للفني: المتبقي له من أتعاب الأمر. صرف لمورد: المتبقي له في الأمر.
+        $remaining = match (true) {
+            static::receiptType() === 'income' => $order?->remainingAmount() ?? 0,
+            static::receiptType() === 'expense' && request()->query('supplier_id') => static::supplierRemaining((int) request()->query('supplier_id'), (int) $id),
+            static::receiptType() === 'expense' && request()->query('mechanic_id') => $order?->mechanicRemainingAmount() ?? 0,
+            default => 0,
+        };
 
         return $remaining > 0 ? $remaining : null;
     }
 
-    /** سطر مساعد تحت المبلغ: المتبقي على الزبون قبل هذا القبض */
-    public static function remainingHint($orderId): ?string
+    /** المتبقي للمورد = ما اشتُري منه − ما صُرف له (في الأمر المحدد أو في كل الأوامر) */
+    public static function supplierRemaining(int $supplierId, ?int $orderId = null): float
     {
-        if (static::receiptType() === 'expense' || blank($orderId) || ! ($order = MaintenanceRecord::find($orderId))) {
-            return null;
+        $supplier = \App\Models\Supplier::find($supplierId);
+
+        return $supplier ? round($supplier->purchasesTotal($orderId) - $supplier->paidTotal($orderId), 3) : 0.0;
+    }
+
+    /** سطر مساعد تحت المبلغ: المتبقي على الزبون قبل هذا القبض */
+    public static function remainingHint(callable $get): ?string
+    {
+        $order = filled($get('maintenance_record_id')) ? MaintenanceRecord::find($get('maintenance_record_id')) : null;
+        $type = static::receiptType() ?? $get('type');
+        $money = fn($v) => \App\Support\Fmt::money($v) . ' د.ل';
+
+        if ($type === 'income' && $order) {
+            return 'المتبقي على الزبون في أمر الصيانة رقم ' . $order->id . ' قبل هذا القبض: '
+                . $money($order->remainingAmount()) . ' — اعتمد المبلغ أو اكتب ما يدفعه الزبون الآن.';
+        }
+        if ($type === 'expense' && filled($get('supplier_id'))) {
+            return 'المتبقي للمورد ' . ($order ? 'في أمر الصيانة رقم ' . $order->id : 'في كل الأوامر والفواتير') . ' قبل هذا الصرف: '
+                . $money(static::supplierRemaining((int) $get('supplier_id'), $order?->id));
+        }
+        if ($type === 'expense' && filled($get('mechanic_id')) && $order) {
+            return 'المتبقي للفني من أتعاب أمر الصيانة رقم ' . $order->id . ' (نصيبه ' . $money($order->mechanic_amount) . '): '
+                . $money($order->mechanicRemainingAmount());
         }
 
-        return 'المتبقي على الزبون في أمر الصيانة رقم ' . $order->id . ' قبل هذا القبض: '
-            . \App\Support\Fmt::money($order->remainingAmount()) . ' د.ل — اعتمد المبلغ أو اكتب ما يدفعه الزبون الآن.';
+        return null;
     }
 
     /** الحساب الذي يفرضه النظام من الإعدادات العامة في هذا الإيصال (أو null إن كان الاختيار حرا) */
@@ -265,7 +293,10 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                         ->getOptionLabelUsing(fn($value) => Account::find($value)?->name)
                         ->searchable()
                         ->preload()
-                        ->required()
+                        // قبض بلا أمر صيانة: يمكن ترك الحساب فارغا فيُحمَّل على الحساب الوسيط (من الإعدادات العامة)
+                        ->required(fn(callable $get) => ! (
+                            (static::receiptType() ?? $get('type')) === 'income' && blank($get('maintenance_record_id')) && Setting::intermediateAccountId()
+                        ))
                         // الصرف لمورد: الحساب تلقائي (مصروفات قطع الغيار من الإعدادات العامة) وغير قابل للتعديل
                         ->disabled(fn(callable $get) => static::lockedToPartsAccount($get))
                         ->dehydrated(true)
@@ -276,7 +307,9 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                         ->helperText(fn(callable $get) => static::lockedToPartsAccount($get)
                             ? 'الحساب يحدده النظام تلقائيا من الإعدادات العامة ولا يمكن تغييره (إيرادات الخدمات / مصروفات قطع الغيار / مستحقات الفنيين).'
                             : ((static::receiptType() ?? $get('type')) === 'income'
-                                ? 'تظهر هنا حسابات الإيراد فقط (حسب نوع الحساب في دليل الحسابات).'
+                                ? (blank($get('maintenance_record_id')) && Setting::intermediateAccountId()
+                                    ? 'اتركه فارغا ليُحمَّل الإيصال على الحساب الوسيط (' . (Account::find(Setting::intermediateAccountId())?->name) . ') إلى أن يربطه المراجع المالي بأمر صيانة، أو اختر حسابا.'
+                                    : 'تظهر هنا حسابات الإيراد فقط (حسب نوع الحساب في دليل الحسابات).')
                                 : null))
                         ->rule(fn(callable $get, ?Treasury $record) => function (string $attribute, $value, \Closure $fail) use ($get, $record) {
                             $type = static::receiptType() ?? $get('type');
@@ -295,8 +328,22 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                             ->modalHeading('إضافة حساب')
                             ->visible(fn() => (bool) auth()->user()?->can('create', Account::class))),
 
+                    // قبض بلا أمر صيانة: يُسجَّل الزبون المسدِّد ليربطه المراجع لاحقا بأمر محدد
+                    Forms\Components\Select::make('customer_id')
+                        ->label('الزبون (المسدِّد)')
+                        ->relationship('customer', 'name')
+                        ->searchable()
+                        ->preload()
+                        ->visible(fn(callable $get) => (static::receiptType() ?? $get('type')) === 'income' && blank($get('maintenance_record_id')) && static::receiptType() === 'income')
+                        ->helperText('زبون يسدد قيمة متأخرة أو دفعة غير مرتبطة بأمر؟ اختره هنا، وسيربط المراجع المالي الإيصال بأمر الصيانة لاحقا.'),
+
                     // أمر القبض: رقم الأمر لا يظهر كحقل؛ يُؤخذ من الرابط عند الإضافة من داخل أمر الصيانة
                     Forms\Components\Hidden::make('maintenance_record_id')
+                        ->rule(fn() => function (string $attribute, $value, \Closure $fail) {
+                            if ($value && MaintenanceRecord::whereKey($value)->whereNotNull('closed_at')->exists()) {
+                                $fail('أمر الصيانة مقفل: لا تُضاف إيصالات مرتبطة به. سجّل إيصالا بلا أمر (يُحمَّل على الحساب الوسيط) ليربطه المراجع لاحقا.');
+                            }
+                        })
                         ->default(fn() => request()->query('maintenance_record_id'))
                         ->visible(fn() => !static::showsMaintenanceRecordField()),
 
@@ -351,10 +398,14 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                         ->preload()
                         ->default(fn() => request()->query('supplier_id'))
                         ->live()
-                        ->afterStateUpdated(function ($state, callable $set) {
+                        ->afterStateUpdated(function ($state, callable $set, callable $get) {
                             // اختيار مورد يثبّت حساب مصروفات قطع الغيار تلقائيا
                             if (filled($state) && ($acc = Setting::partsExpenseAccountId())) {
                                 $set('account_id', $acc);
+                            }
+                            // القيمة المطلوبة للمورد (المتبقي له) تظهر جاهزة في خانة المبلغ
+                            if (filled($state) && ($r = static::supplierRemaining((int) $state, filled($get('maintenance_record_id')) ? (int) $get('maintenance_record_id') : null)) > 0) {
+                                $set('amount', $r);
                             }
                         })
                         ->visible(fn() => static::receiptType() !== 'income'),
@@ -370,6 +421,9 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                             // اختيار فني (بلا مورد) يثبّت حساب صرف مستحقات الفنيين تلقائيا
                             if (filled($state) && blank($get('supplier_id')) && ($acc = Setting::mechanicPayoutAccountId())) {
                                 $set('account_id', $acc);
+                            }
+                            if (filled($state) && filled($get('maintenance_record_id')) && ($r = MaintenanceRecord::find($get('maintenance_record_id'))?->mechanicRemainingAmount()) > 0) {
+                                $set('amount', $r);
                             }
                         })
                         ->visible(fn() => static::receiptType() !== 'income'),
@@ -401,7 +455,7 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                         // الحقل غير تفاعلي (بلا live) حتى لا يضيع أول ضغطة على زر الحفظ عند مغادرته؛
                         // والنقدي يتبع المبلغ تلقائيا عند الحفظ ما لم تُستعمل حوالة أو بطاقة أو صك.
                         ->default(fn() => static::suggestedAmount())
-                        ->helperText(fn(callable $get, ?Treasury $record) => $record ? null : static::remainingHint($get('maintenance_record_id')))
+                        ->helperText(fn(callable $get, ?Treasury $record) => $record ? null : static::remainingHint($get))
                         ->rule(fn(callable $get) => function (string $attribute, $value, \Closure $fail) use ($get) {
                             $others = collect(['transfer_amount', 'card_amount', 'cheque_amount'])
                                 ->sum(fn($f) => (float) ($get($f) ?: 0));
@@ -450,18 +504,21 @@ class TreasuryResource extends Resource implements HasShieldPermissions
             Tables\Columns\TextColumn::make('receiptType.name')
                 ->label('نوع أمر القبض')
                 ->placeholder('-')
+                ->toggleable(isToggledHiddenByDefault: true)
                 ->visible(fn() => static::receiptType() !== 'expense'),
             Tables\Columns\TextColumn::make('amount')->label(__('treasury.amount'))
                 ->formatStateUsing(fn($state) => \App\Support\Fmt::money($state)),
             Tables\Columns\TextColumn::make('type')
                 ->label(__('treasury.type'))
                 ->formatStateUsing(fn($state) => __('treasury.' . $state))
-                ->visible(fn() => static::receiptType() === null),
+                // في "كل حركات الخزينة" يظهر النوع (قبض/صرف) دائما؛ وفي القائمتين المخصصتين يمكن إظهاره
+                ->toggleable(isToggledHiddenByDefault: static::receiptType() !== null),
             Tables\Columns\TextColumn::make('maintenance_record_id')
                 ->label('أمر الصيانة')
                 ->formatStateUsing(fn($state, Treasury $record) => static::maintenanceRecordLabel($record->maintenanceRecord))
                 ->placeholder('-')
                 ->wrap()
+                ->toggleable(isToggledHiddenByDefault: true)
                 ->url(fn(Treasury $record) => $record->maintenance_record_id ? MaintenanceRecordResource::getUrl('edit', ['record' => $record->maintenance_record_id]) : null)
                 // البحث العام يشمل بيانات أمر الصيانة: رقمه، اللوحة، الماركة، اسم الزبون وهاتفه
                 ->searchable(query: function (Builder $query, string $search): Builder {
@@ -478,14 +535,16 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                 }),
             Tables\Columns\TextColumn::make('customer')
                 ->label('الزبون')
-                ->state(fn(Treasury $record) => $record->maintenanceRecord?->car?->customer?->name)
+                ->state(fn(Treasury $record) => $record->customerName())
                 ->placeholder('-')
+                ->toggleable(isToggledHiddenByDefault: true)
                 ->url(fn(Treasury $record) => ($id = $record->maintenanceRecord?->car?->customer_id)
                     ? CustomerResource::getUrl('edit', ['record' => $id]) : null),
             Tables\Columns\TextColumn::make('supplier.name')->label('المورد')->placeholder('-')
+                ->toggleable(isToggledHiddenByDefault: true)
                 ->url(fn(Treasury $record) => $record->supplier_id ? SupplierResource::getUrl('edit', ['record' => $record->supplier_id]) : null)
                 ->visible(fn() => static::receiptType() !== 'income'),
-            Tables\Columns\TextColumn::make('purpose')->label('وذلك عن')->limit(40)->placeholder('-'),
+            Tables\Columns\TextColumn::make('purpose')->label('وذلك عن')->limit(40)->placeholder('-')->toggleable(isToggledHiddenByDefault: true),
             Tables\Columns\TextColumn::make('reference')->label(__('treasury.reference'))->toggleable(isToggledHiddenByDefault: true),
             Tables\Columns\TextColumn::make('note')->label(__('treasury.note'))->limit(40)->toggleable(isToggledHiddenByDefault: true),
             Tables\Columns\TextColumn::make('created_at')->label(__('treasury.created_at'))->date()
@@ -553,7 +612,7 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                 ])
                 ->query(fn(Builder $query, array $data) => $query->when(
                     $data['customer_id'] ?? null,
-                    fn($q, $id) => $q->whereHas('maintenanceRecord.car', fn($c) => $c->where('customer_id', $id))
+                    fn($q, $id) => $q->where(fn($w) => $w->where('customer_id', $id)->orWhereHas('maintenanceRecord.car', fn($c) => $c->where('customer_id', $id)))
                 ))
                 ->indicateUsing(fn(array $data) => ($data['customer_id'] ?? null)
                     ? 'الزبون: ' . \App\Models\Customer::find($data['customer_id'])?->name : null),
@@ -580,37 +639,7 @@ class TreasuryResource extends Resource implements HasShieldPermissions
         ])
         ->filtersFormColumns(2)
             ->actions([
-                // الطباعة للإيصال المؤكد فقط؛ وتُسجَّل أول طباعة وعدد مرات الطباعة
-                TrackedHtml2MediaAction::make('print_receipt')
-                    ->label('طباعة الإيصال')
-                    ->icon('heroicon-o-printer')
-                    ->color('primary')
-                    ->preview()
-                    ->visible(fn(Treasury $record) => $record->isConfirmed())
-                    ->onPrint(fn(Treasury $record) => $record->markPrinted())
-                    ->content(fn(Treasury $record) => view('treasury-receipt', [
-                        'receipt' => $record->loadMissing(['account', 'receiptType', 'supplier', 'mechanic', 'maintenanceRecord.car.customer']),
-                        'copies' => 1,
-                    ])),
-
-                // نسختان دفعة واحدة (كل نسخة في صفحة)
-                TrackedHtml2MediaAction::make('print_receipt_2')
-                    ->label('طباعة نسختين')
-                    ->icon('heroicon-o-document-duplicate')
-                    ->color('gray')
-                    ->preview()
-                    ->visible(fn(Treasury $record) => $record->isConfirmed())
-                    ->onPrint(fn(Treasury $record) => $record->markPrinted())
-                    ->content(fn(Treasury $record) => view('treasury-receipt', [
-                        'receipt' => $record->loadMissing(['account', 'receiptType', 'supplier', 'mechanic', 'maintenanceRecord.car.customer']),
-                        'copies' => 2,
-                    ])),
-
-                // وللمسودة يظهر زر "طباعة الإيصال" في نفس المكان: تأكيد وطباعة، أو رسالة توضح السبب
-                static::configureDraftPrintAction(Tables\Actions\Action::make('print_draft')),
-
-                Tables\Actions\ViewAction::make()
-                    ->hidden(fn(Treasury $record) => Gate::allows('update', $record)),
+                // الطباعة والعرض من داخل صفحة الإيصال (اضغط على الصف)
                 Tables\Actions\EditAction::make(),
 
                 Tables\Actions\Action::make('confirm')
@@ -645,6 +674,8 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                     }),
 
             ])
+            // الضغط على الصف يفتح الإيصال (عرض + طباعة)
+            ->recordUrl(fn(Treasury $record) => static::getUrl('view', ['record' => $record]))
             // الأزرار في بداية الصف (يمين الجدول) بدل آخره، حتى لا تختفي خارج الشاشة
             ->actionsPosition(Tables\Enums\ActionsPosition::BeforeColumns)
             ->defaultSort('id', 'desc');

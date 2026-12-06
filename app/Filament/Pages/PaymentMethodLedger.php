@@ -73,11 +73,17 @@ class PaymentMethodLedger extends Page implements HasForms
                     ->live(),
                 Forms\Components\DatePicker::make('from')->label('من تاريخ')->live(),
                 Forms\Components\DatePicker::make('to')->label('إلى تاريخ')->live(),
+                Forms\Components\Toggle::make('include_drafts')
+                    ->label('تضمين الإيصالات غير المؤكدة (المسودات)')
+                    ->helperText('الافتراضي: المؤكدة فقط. الملغاة لا تدخل أبدا.')
+                    ->live(),
             ]);
     }
 
     public function account(): PaymentMethodAccount
     {
+        Treasury::$includeDraftsInReports = (bool) ($this->filters['include_drafts'] ?? false);
+
         return PaymentMethodAccount::firstWhere('method', $this->filters['method'] ?? 'cash_amount')
             ?? PaymentMethodAccount::firstOrFail();
     }

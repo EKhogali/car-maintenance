@@ -14,6 +14,7 @@ class MaintenanceRecordPart extends Model
         'part_id',
         'supplier_id',  // المورد الذي اشتُريت منه القطعة
         'supplier_receipt_id', // إذن الصرف الذي دُفع به ثمنها للمورد
+        'purchase_invoice_line_id', // بند فاتورة المشتريات التي جاءت منه القطعة (إن وُجد)
         'part_name',
         'quantity',
         'cost_price',   // سعر التكلفة (فاتورة الشراء) - داخلي فقط، لا يظهر في المطبوعات
@@ -23,6 +24,11 @@ class MaintenanceRecordPart extends Model
 
     protected static function booted(): void
     {
+        // إزالة سطر القطعة من الأمر تعيد بند فاتورة المشتريات "غير مدرج" ليُدرج في أمر آخر
+        static::deleting(function (self $usage) {
+            PurchaseInvoiceLine::where('maintenance_record_part_id', $usage->id)->update(['maintenance_record_part_id' => null]);
+        });
+
         // السعر للزبون يُحسب دائما من التكلفة والزيادة متى وُجدت التكلفة
         static::saving(function (self $usage) {
             if ($usage->cost_price !== null && $usage->cost_price !== '') {
@@ -35,6 +41,11 @@ class MaintenanceRecordPart extends Model
     public function maintenanceRecord()
     {
         return $this->belongsTo(MaintenanceRecord::class);
+    }
+
+    public function invoiceLine()
+    {
+        return $this->belongsTo(PurchaseInvoiceLine::class, 'purchase_invoice_line_id');
     }
 
     public function supplier()

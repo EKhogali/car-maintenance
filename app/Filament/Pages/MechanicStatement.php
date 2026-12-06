@@ -70,12 +70,16 @@ class MechanicStatement extends Page implements HasForms
                     ->live(),
                 Forms\Components\DatePicker::make('from')->label('من تاريخ')->live(),
                 Forms\Components\DatePicker::make('to')->label('إلى تاريخ')->live(),
+                Forms\Components\Toggle::make('include_drafts')
+                    ->label('تضمين الإيصالات غير المؤكدة (المسودات)')
+                    ->helperText('الافتراضي: المؤكدة فقط. الملغاة لا تدخل أبدا.')
+                    ->live(),
             ]);
     }
 
     protected function payments()
     {
-        return Treasury::query()->where('type', 'expense')->effective()->whereNotNull('mechanic_id');
+        return Treasury::query()->where('type', 'expense')->counted((bool) ($this->filters['include_drafts'] ?? false))->whereNotNull('mechanic_id');
     }
 
     /** ملخص كل الفنيين: المستحق والمدفوع والرصيد حتى تاريخ النهاية */

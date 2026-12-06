@@ -119,46 +119,50 @@ class MaintenanceRecordPartResource extends Resource
         ];
     }
 
+    // تقرير للقراءة فقط: لا إضافة ولا تعديل ولا إلغاء من هنا (تتم من تبويب القطع داخل أمر الصيانة)
+    public static function canCreate(): bool { return false; }
+    public static function canEdit($record): bool { return false; }
+    public static function canDelete($record): bool { return false; }
+    public static function canDeleteAny(): bool { return false; }
+
     public static function table(Table $table): Table
     {
+        $money = fn($state) => \App\Support\Fmt::money($state) . ' د.ل';
+
         return $table
+            ->modifyQueryUsing(fn($query) => $query->with(['maintenanceRecord.car.customer', 'part', 'supplier', 'supplierReceipt']))
             ->columns([
-                Tables\Columns\TextColumn::make('maintenanceRecord.id')
-                    ->label('طلب الصيانة')
-                    ->sortable()
-                    ->searchable(),
-
-                Tables\Columns\TextColumn::make('part.name')
-                    ->label('القطعة')
-                    ->sortable()
-                    ->searchable(),
-
-                Tables\Columns\TextColumn::make('quantity')
-                    ->label('الكمية'),
-
-                Tables\Columns\TextColumn::make('cost_price')
-                    ->label('سعر التكلفة')
-                    ->formatStateUsing(fn ($state) => number_format($state, 3) . ' د.ل')
-                    ->toggleable(),
-
-                Tables\Columns\TextColumn::make('markup')
-                    ->label('الزيادة')
-                    ->formatStateUsing(fn ($state) => number_format($state, 3) . ' د.ل')
-                    ->toggleable(),
-
-                Tables\Columns\TextColumn::make('unit_price')
-                    ->label('السعر للزبون')
-                    ->formatStateUsing(fn ($state) => number_format($state, 3) . ' د.ل'),
+                Tables\Columns\TextColumn::make('maintenance_record_id')
+                    ->label('أمر الصيانة')
+                    ->sortable()->searchable()
+                    ->url(fn($record) => MaintenanceRecordResource::getUrl('edit', ['record' => $record->maintenance_record_id])),
+                Tables\Columns\TextColumn::make('customer')
+                    ->label('الزبون')
+                    ->state(fn($record) => $record->maintenanceRecord?->car?->customer?->name)
+                    ->placeholder('-'),
+                Tables\Columns\TextColumn::make('part.name')->label('القطعة')->sortable()->searchable(),
+                Tables\Columns\TextColumn::make('supplier.name')->label('المورد')->placeholder('-')->sortable(),
+                Tables\Columns\TextColumn::make('quantity')->label('الكمية'),
+                Tables\Columns\TextColumn::make('cost_price')->label('سعر التكلفة')->formatStateUsing($money)->toggleable(),
+                Tables\Columns\TextColumn::make('markup')->label('الزيادة')->formatStateUsing($money)->toggleable(),
+                Tables\Columns\TextColumn::make('unit_price')->label('السعر للزبون')->formatStateUsing($money),
+                Tables\Columns\TextColumn::make('line_total')->label('إجمالي الزبون')
+                    ->state(fn($record) => $record->lineTotal())->formatStateUsing($money),
+                Tables\Columns\IconColumn::make('paid')->label('مدفوع للمورد')->boolean()
+                    ->state(fn($record) => $record->isPaidToSupplier()),
             ])
-            ->filters([])
-            ->actions([
-                Tables\Actions\ViewAction::make(),
-                Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+            ->filters([
+                Tables\Filters\SelectFilter::make('supplier_id')->label('المورد')->relationship('supplier', 'name')->searchable()->preload(),
+                Tables\Filters\SelectFilter::make('part_id')->label('القطعة')->relationship('part', 'name')->searchable()->preload(),
+                Tables\Filters\TernaryFilter::make('paid')->label('مدفوع للمورد')
+                    ->queries(
+                        true: fn(Builder $q) => $q->whereNotNull('supplier_receipt_id'),
+                        false: fn(Builder $q) => $q->whereNull('supplier_receipt_id'),
+                        blank: fn(Builder $q) => $q,
+                    ),
             ])
-            ->bulkActions([
-                Tables\Actions\DeleteBulkAction::make(),
-            ])
+            ->actions([])
+            ->bulkActions([])
             ->defaultSort('maintenance_record_id', 'desc');
     }
 
@@ -171,14 +175,12 @@ class MaintenanceRecordPartResource extends Resource
     {
         return [
             'index' => Pages\ListMaintenanceRecordParts::route('/'),
-            'create' => Pages\CreateMaintenanceRecordPart::route('/create'),
-            'edit' => Pages\EditMaintenanceRecordPart::route('/{record}/edit'),
         ];
     }
 
     public static function getNavigationLabel(): string
     {
-        return 'قطع الغيار المستخدمة';
+        return 'تقرير قطع غيار الأوامر';
     }
 
     public static function getNavigationGroup(): string

@@ -114,7 +114,8 @@ class TreasuryPolicy
     public function confirm(User $user, Treasury $treasury): bool
     {
         return $user->can('confirm_treasury')
-            && $treasury->status === Treasury::STATUS_DRAFT;
+            && $treasury->status === Treasury::STATUS_DRAFT
+            && ! $treasury->orderIsClosed();
     }
 
     /** إلغاء إيصال: بصلاحية مستقلة، ولا يلغي المستخدم إيصالا أنشأه بنفسه */
@@ -122,6 +123,15 @@ class TreasuryPolicy
     {
         return $user->can('cancel_treasury')
             && ! $treasury->isCancelled()
+            && ! $treasury->orderIsClosed()
             && (int) $treasury->created_by !== (int) $user->id;
+    }
+
+    /** إلغاء التأكيد: يعود الإيصال المؤكد مسودة ليُعدَّل (المراجع)، ما لم يكن أمره مقفلا */
+    public function unconfirm(User $user, Treasury $treasury): bool
+    {
+        return $user->can('unconfirm_treasury')
+            && $treasury->status === Treasury::STATUS_CONFIRMED
+            && ! $treasury->orderIsClosed();
     }
 }

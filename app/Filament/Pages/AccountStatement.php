@@ -78,11 +78,17 @@ class AccountStatement extends Page implements HasForms
                     ->live(),
                 Forms\Components\DatePicker::make('from')->label('من تاريخ')->live(),
                 Forms\Components\DatePicker::make('to')->label('إلى تاريخ')->live(),
+                Forms\Components\Toggle::make('include_drafts')
+                    ->label('تضمين الإيصالات غير المؤكدة (المسودات)')
+                    ->helperText('الافتراضي: المؤكدة فقط. الملغاة لا تدخل أبدا.')
+                    ->live(),
             ]);
     }
 
     public function account(): ?Account
     {
+        \App\Models\Treasury::$includeDraftsInReports = (bool) ($this->filters['include_drafts'] ?? false);
+
         return Account::find($this->filters['account'] ?? null);
     }
 

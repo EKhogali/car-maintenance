@@ -38,7 +38,9 @@ class Account extends Model
     public function scopeForReceipt(Builder $query, ?string $receiptType): Builder
     {
         return match ($receiptType) {
-            'income' => $query->where('type', self::TYPE_REVENUE),
+            // أمر القبض: حسابات الإيراد، والحساب الوسيط (للإيصالات التي تنتظر ربط المراجع)
+            'income' => $query->where(fn(Builder $q) => $q->where('type', self::TYPE_REVENUE)
+                ->when(Setting::intermediateAccountId(), fn($qq, $id) => $qq->orWhere('id', $id))),
             'expense' => $query->where(fn(Builder $q) => $q->whereNull('type')->orWhere('type', '!=', self::TYPE_REVENUE)),
             default => $query,
         };
@@ -62,7 +64,7 @@ class Account extends Model
     public function movements(): Builder
     {
         return Treasury::query()
-            ->effective()
+            ->counted(Treasury::$includeDraftsInReports)
             ->where('account_id', $this->id)
             ->when($this->opening_date, fn($q, $d) => $q->whereDate('transaction_date', '>=', $d));
     }

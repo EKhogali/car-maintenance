@@ -73,6 +73,10 @@ class AccountResource extends Resource
     {
         return $table
             ->columns([
+                Tables\Columns\TextColumn::make('id')
+                    ->label('رقم الحساب')
+                    ->sortable()
+                    ->searchable(),
                 Tables\Columns\TextColumn::make('name')
                     ->label('اسم الحساب')
                     ->searchable(),
@@ -116,11 +120,7 @@ class AccountResource extends Resource
                     ->options(Account::typeLabels()),
             ])
             ->actions([
-                Tables\Actions\Action::make('statement')
-                    ->label('كشف الحساب')
-                    ->icon('heroicon-o-book-open')
-                    ->color('gray')
-                    ->url(fn(Account $record) => \App\Filament\Pages\AccountStatement::getUrl(['account' => $record->id])),
+                // زر "كشف الحساب" مخفي من الصفوف (الكشف متاح من التقارير ومن رابط الرصيد الحالي)
                 Tables\Actions\EditAction::make(),
             ])
             ->bulkActions([

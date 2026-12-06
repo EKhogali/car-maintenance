@@ -14,7 +14,6 @@ class ListMaintenanceRecordParts extends ListRecords
     {
         return [
             \App\Filament\Actions\ExportTableAction::make(),
-            Actions\CreateAction::make(),
         ];
     }
 }

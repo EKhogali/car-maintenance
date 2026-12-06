@@ -36,7 +36,7 @@ trait HasReceiptNavigation
                 ->icon('heroicon-o-printer')
                 ->color('primary')
                 ->preview()
-                ->visible(fn() => $this->getRecord()->isConfirmed())
+                ->visible(fn() => $this->getRecord()->canPrint())
                 ->onPrint(fn() => $this->getRecord()->markPrinted())
                 ->content(fn() => view('treasury-receipt', [
                     'receipt' => $this->getRecord()->loadMissing(['account', 'receiptType', 'supplier', 'mechanic', 'maintenanceRecord.car.customer']),
@@ -48,7 +48,7 @@ trait HasReceiptNavigation
                 ->icon('heroicon-o-document-duplicate')
                 ->color('gray')
                 ->preview()
-                ->visible(fn() => $this->getRecord()->isConfirmed())
+                ->visible(fn() => $this->getRecord()->canPrint())
                 ->onPrint(fn() => $this->getRecord()->markPrinted())
                 ->content(fn() => view('treasury-receipt', [
                     'receipt' => $this->getRecord()->loadMissing(['account', 'receiptType', 'supplier', 'mechanic', 'maintenanceRecord.car.customer']),
@@ -57,6 +57,22 @@ trait HasReceiptNavigation
 
             // المسودة: نفس الزر، ويعرض "تأكيد وطباعة" أو رسالة توضح من يستطيع التأكيد
             static::getResource()::configureDraftPrintAction(Actions\Action::make('print_draft')),
+
+            // إلغاء التأكيد (للمراجع): يعود الإيصال مسودة بنفس رقمه ليُعدَّل حسابه ثم يُؤكَّد من جديد
+            Actions\Action::make('unconfirm')
+                ->label('إلغاء التأكيد')
+                ->icon('heroicon-o-arrow-uturn-left')
+                ->color('warning')
+                ->outlined()
+                ->requiresConfirmation()
+                ->modalHeading('إلغاء تأكيد الإيصال')
+                ->modalDescription('يعود الإيصال مسودة (ويحتفظ برقمه التسلسلي) فيمكن تعديل حسابه وبياناته ثم تأكيده من جديد. لا يدخل التقارير الافتراضية وهو مسودة.')
+                ->visible(fn() => Gate::allows('unconfirm', $this->getRecord()))
+                ->action(function () {
+                    $this->getRecord()->unconfirm();
+                    Notification::make()->title('عاد الإيصال مسودة، يمكنك تعديله الآن')->success()->send();
+                    $this->redirect(static::getResource()::getUrl('edit', ['record' => $this->getRecord()]));
+                }),
 
             Actions\Action::make('cancel')
                 ->label('إلغاء الإيصال')
@@ -84,10 +100,9 @@ trait HasReceiptNavigation
 
         return [
             Actions\Action::make('go_order')
-                ->label($order ? 'أمر الصيانة #' . $order->id : 'أمر الصيانة')
-                ->icon('heroicon-o-wrench-screwdriver')
-                ->color('gray')
-                ->outlined()
+                ->label($order ? 'العودة إلى أمر الصيانة #' . $order->id : 'أمر الصيانة')
+                ->icon('heroicon-o-arrow-right')
+                ->color('primary')
                 ->visible(fn() => $order && auth()->user()?->can('view_any_maintenance::record'))
                 ->url(fn() => MaintenanceRecordResource::getUrl('edit', ['record' => $order])),
 

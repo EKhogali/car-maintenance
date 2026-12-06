@@ -17,7 +17,7 @@
                         <div class="qa-card">
                             <a href="{{ $card['url'] }}" class="qa-main">
                                 <span class="qa-icon">
-                                    <x-filament::icon :icon="$card['icon']" class="h-7 w-7" />
+                                    <x-filament::icon :icon="$card['icon']" class="h-5 w-5" />
                                 </span>
                                 <span class="qa-text">
                                     <span class="qa-title">{{ $card['title'] }}</span>
@@ -39,26 +39,26 @@
 
     {{-- ألوان الشعار: أزرق داكن #1B2A6B، أزرق #2A7FC0، سماوي #3AA6D8، رمادي #6E6E6E --}}
     <style>
-        .qa-sections { display: flex; flex-direction: column; gap: 2rem; }
-        .qa-section-head { display: flex; align-items: center; gap: .75rem; margin-bottom: .9rem; padding-bottom: .6rem; border-bottom: 2px solid #e6eef6; }
-        .qa-section-icon { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: .6rem; background: linear-gradient(135deg, #1B2A6B, #2A7FC0); color: #fff; }
-        .qa-section-title { margin: 0; font-size: 1.15rem; font-weight: 800; color: #1B2A6B; }
-        .qa-section-desc { margin: 0; font-size: .8rem; color: #6E6E6E; }
-        .qa-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1.25rem; }
+        .qa-sections { display: flex; flex-direction: column; gap: 1.1rem; }
+        .qa-section-head { display: flex; align-items: center; gap: .75rem; margin-bottom: .55rem; padding-bottom: .35rem; border-bottom: 2px solid #e6eef6; }
+        .qa-section-icon { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: .5rem; background: linear-gradient(135deg, #1B2A6B, #2A7FC0); color: #fff; }
+        .qa-section-title { margin: 0; font-size: 1rem; font-weight: 800; color: #1B2A6B; }
+        .qa-section-desc { margin: 0; font-size: .72rem; color: #6E6E6E; }
+        .qa-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .7rem; }
         .qa-card {
             position: relative; display: flex; flex-direction: column; background: #fff;
-            border: 1px solid #e6eef6; border-radius: 1rem; overflow: hidden;
+            border: 1px solid #e6eef6; border-radius: .7rem; overflow: hidden;
             box-shadow: 0 1px 2px rgba(27, 42, 107, .04); transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
         }
-        .qa-card::before { content: ""; height: 4px; background: linear-gradient(90deg, #1B2A6B, #2A7FC0, #3AA6D8); }
+        .qa-card::before { content: ""; height: 3px; background: linear-gradient(90deg, #1B2A6B, #2A7FC0, #3AA6D8); }
         .qa-card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(42, 127, 192, .14); border-color: #cfe3f3; }
-        .qa-main { display: flex; align-items: center; gap: .9rem; padding: 1.25rem 1.25rem 1rem; color: inherit; text-decoration: none; flex: 1; }
-        .qa-icon { flex: none; display: grid; place-items: center; width: 3.25rem; height: 3.25rem; border-radius: .85rem; background: #eef6fc; color: #2A7FC0; }
+        .qa-main { display: flex; align-items: center; gap: .6rem; padding: .6rem .8rem; color: inherit; text-decoration: none; flex: 1; }
+        .qa-icon { flex: none; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: .6rem; background: #eef6fc; color: #2A7FC0; }
         .qa-text { display: flex; flex-direction: column; gap: .2rem; min-width: 0; flex: 1; }
-        .qa-title { font-weight: 700; font-size: 1.05rem; color: #1B2A6B; }
-        .qa-desc { font-size: .8rem; color: #6E6E6E; line-height: 1.4; }
-        .qa-count { font-size: 1.35rem; font-weight: 700; color: #2A7FC0; }
-        .qa-add { display: block; padding: .6rem 1.25rem; border-top: 1px solid #f0f4f8; font-size: .82rem; color: #2A7FC0; text-decoration: none; background: #fafcfe; }
+        .qa-title { font-weight: 700; font-size: .92rem; color: #1B2A6B; }
+        .qa-desc { font-size: .72rem; color: #6E6E6E; line-height: 1.3; }
+        .qa-count { font-size: 1.1rem; font-weight: 700; color: #2A7FC0; }
+        .qa-add { display: block; padding: .3rem .8rem; border-top: 1px solid #f0f4f8; font-size: .75rem; color: #2A7FC0; text-decoration: none; background: #fafcfe; }
         .qa-add:hover { background: #eef6fc; }
         .dark .qa-card { background: rgb(17 24 39); border-color: rgb(55 65 81); }
         .dark .qa-title, .dark .qa-section-title { color: #e5edf7; }

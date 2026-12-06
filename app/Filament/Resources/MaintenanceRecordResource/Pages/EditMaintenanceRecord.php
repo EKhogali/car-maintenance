@@ -309,6 +309,8 @@ class EditMaintenanceRecord extends EditRecord
                     ]);
 
                     MaintenanceRecordPart::whereIn('id', $lines->pluck('id'))->update(['supplier_receipt_id' => $receipt->id]);
+                    // القطع التي جاءت من فاتورة مشتريات: يُعلَّم بندها في الفاتورة مدفوعا أيضا
+                    \App\Models\PurchaseInvoiceLine::whereIn('maintenance_record_part_id', $lines->pluck('id'))->update(['supplier_receipt_id' => $receipt->id]);
 
                     return $receipt;
                 });

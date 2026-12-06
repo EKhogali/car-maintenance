@@ -5,7 +5,8 @@
     $remained          = $servicesTotal - $discount;
 
     $mechanicPct       = $record->mechanic_pct ?? 0;
-    $mechanicAmount    = ($mechanicPct * $remained) / 100 ?? 0;
+    // أتعاب الفني من إجمالي الخدمات قبل الخصم: خصم الإدارة للزبون لا يمس حسابه
+    $mechanicAmount    = ($mechanicPct * $servicesTotal) / 100;
 
 
 @endphp
@@ -67,14 +68,6 @@
         <tr>
             <td style="padding:5px;"><strong>إجمالي الخدمات:</strong></td>
             <td style="padding:5px;">{{ number_format($servicesTotal, 3) }} د.ل</td>
-        </tr>
-        <tr>
-            <td style="padding:5px;"><strong>الخصم:</strong></td>
-            <td style="padding:5px;">{{ number_format($discount, 3) }} د.ل</td>
-        </tr>
-        <tr>
-            <td style="padding:5px;"><strong>إجمالي بعد الخصم:</strong></td>
-            <td style="padding:5px;">{{ number_format($remained, 3)  }} د.ل</td>
         </tr>
 
     <tr>

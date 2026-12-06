@@ -15,6 +15,9 @@ class Treasury extends Model
     public const STATUS_CONFIRMED = 'confirmed';
     public const STATUS_CANCELLED = 'cancelled';
 
+    /** التقارير تعدّ المؤكد فقط؛ تضع صفحة التقرير هنا true إن اختار المستخدم تضمين المسودات (لطلب واحد) */
+    public static bool $includeDraftsInReports = false;
+
     /** طرق الدفع بالترتيب المعتمد لتوزيع القيمة: نقدي ثم حوالة ثم بطاقة ثم صك */
     public const PAYMENT_SPLIT = [
         'cash_amount' => 'نقدي',
@@ -42,6 +45,8 @@ class Treasury extends Model
         'created_by',
         'updated_by',
         'transaction_date',
+        'customer_id',          // إيصال قبض من زبون بلا أمر صيانة (يربطه المراجع لاحقا)
+        'purchase_invoice_id',  // إذن صرف مدفوع من فاتورة مشتريات
     ];
 
     protected $casts = [
@@ -81,6 +86,58 @@ class Treasury extends Model
     public function account()
     {
         return $this->belongsTo(Account::class);
+    }
+
+    public function customer()
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    public function purchaseInvoice()
+    {
+        return $this->belongsTo(PurchaseInvoice::class);
+    }
+
+    /** اسم الزبون: المسجَّل على الإيصال مباشرة، وإلا زبون أمر الصيانة المرتبط */
+    public function customerName(): ?string
+    {
+        return $this->customer?->name ?? $this->maintenanceRecord?->car?->customer?->name;
+    }
+
+    /** أمر الصيانة المرتبط مقفل: كل مستنداته مجمّدة (لا إضافة ولا تعديل ولا تأكيد ولا إلغاء) */
+    public function orderIsClosed(): bool
+    {
+        return (bool) $this->maintenanceRecord?->isClosed();
+    }
+
+    /** الإيصال على الحساب الوسيط (إيصال قبض ينتظر ربط المراجع) */
+    public function isOnIntermediateAccount(): bool
+    {
+        $id = Setting::intermediateAccountId();
+
+        return $id && (int) $this->account_id === $id;
+    }
+
+    /** مسودة تُطبع دون تأكيد: فقط إيصالات الحساب الوسيط (زبون يسدد قيمة متأخرة على أمر مقفل) */
+    public function canPrintDraft(): bool
+    {
+        return $this->status === self::STATUS_DRAFT && $this->isOnIntermediateAccount();
+    }
+
+    public function canPrint(): bool
+    {
+        return $this->isConfirmed() || $this->canPrintDraft();
+    }
+
+    /**
+     * الإيصالات التي تدخل التقارير: المؤكدة فقط افتراضيا، ومعها المسودات عند اختيار "تضمين المسودات".
+     * الملغي لا يدخل أبدا (يبقى للرجوع إليه فقط).
+     */
+    public function scopeCounted(Builder $query, bool $includeDrafts = false): Builder
+    {
+        return $query->whereIn('status', $includeDrafts
+            ? [self::STATUS_CONFIRMED, self::STATUS_DRAFT]
+            : [self::STATUS_CONFIRMED]);
     }
 
     /** نوع أمر القبض (إيراد خدمة، إيرادات أخرى، تمويل خزينة...) */
@@ -133,7 +190,8 @@ class Treasury extends Model
     /** المسودة فقط قابلة للتعديل أو الحذف؛ المؤكد والملغي مقفلان */
     public function isEditable(): bool
     {
-        return ($this->status ?? self::STATUS_DRAFT) === self::STATUS_DRAFT && is_null($this->printed_at);
+        // المسودة فقط، وليس لأمر صيانة مقفل. (المسودة قد تكون عادت من "إلغاء التأكيد" فتُعدَّل ويُعاد تأكيدها بنفس رقمها)
+        return ($this->status ?? self::STATUS_DRAFT) === self::STATUS_DRAFT && ! $this->orderIsClosed();
     }
 
     public function isConfirmed(): bool
@@ -172,6 +230,15 @@ class Treasury extends Model
         return $this->status === self::STATUS_CANCELLED ? 'ملغى (بلا رقم)' : 'مسودة (بلا رقم)';
     }
 
+    /** إلغاء التأكيد: يعود الإيصال مسودة (يحتفظ برقمه التسلسلي) ليُعدَّل ثم يُؤكَّد من جديد */
+    public function unconfirm(): void
+    {
+        $this->status = self::STATUS_DRAFT;
+        $this->confirmed_at = null;
+        $this->confirmed_by = null;
+        $this->save();
+    }
+
     public function cancel(?string $reason = null): void
     {
         $this->status = self::STATUS_CANCELLED;
@@ -203,6 +270,17 @@ class Treasury extends Model
             $value = $order->isLegacy() ? 0.0 : round((float) $order->due - $paid, 3);
 
             return ['label' => 'المتبقي على الزبون', 'value' => $value, 'scope' => 'لأمر الصيانة رقم ' . $order->id];
+        }
+
+        if ($this->purchase_invoice_id && $this->purchaseInvoice) {
+            $paid = (float) static::query()->where('type', 'expense')->where('purchase_invoice_id', $this->purchase_invoice_id)
+                ->where($upToThis)->sum('amount');
+
+            return [
+                'label' => 'المتبقي للمورد',
+                'value' => round($this->purchaseInvoice->total() - $paid, 3),
+                'scope' => 'لفاتورة المشتريات رقم ' . $this->purchase_invoice_id,
+            ];
         }
 
         if ($this->supplier_id && $this->supplier) {
@@ -243,8 +321,23 @@ class Treasury extends Model
     {
         // إذن الصرف لمورد: الحساب هو حساب مصروفات قطع الغيار من الإعدادات العامة دائما، بلا تدخل من المستخدم
         static::saving(function ($treasury) {
-            if ($acc = static::lockedAccountId($treasury->type, $treasury->supplier_id, $treasury->mechanic_id, $treasury->maintenance_record_id)) {
+            // أمر الصيانة المقفل تتجمد كل مستنداته: لا إضافة ولا تعديل ولا تأكيد ولا إلغاء (الطباعة وحدها تبقى)
+            $closedOrders = \App\Models\MaintenanceRecord::query()
+                ->whereIn('id', array_filter([$treasury->maintenance_record_id, $treasury->getOriginal('maintenance_record_id')]))
+                ->whereNotNull('closed_at')->exists();
+            if ($closedOrders) {
+                throw new \DomainException('أمر الصيانة مقفل: لا يمكن إضافة أو تعديل أو تأكيد أو إلغاء المستندات المرتبطة به. أعد فتح الأمر أولا.');
+            }
+
+            // الحساب التلقائي من الإعدادات يُفرض عند الإنشاء أو عند تغيير الأطراف، ولا يُفرض فوق حساب اختاره المراجع صراحة
+            $linkChanged = ! $treasury->exists || ($treasury->isDirty(['supplier_id', 'mechanic_id', 'maintenance_record_id']) && ! $treasury->isDirty('account_id'));
+            if ($linkChanged && ($acc = static::lockedAccountId($treasury->type, $treasury->supplier_id, $treasury->mechanic_id, $treasury->maintenance_record_id))) {
                 $treasury->account_id = $acc;
+            }
+
+            // قبض بلا أمر صيانة وبلا حساب: يُحمَّل على الحساب الوسيط حتى يربطه المراجع
+            if ($treasury->type === 'income' && ! $treasury->maintenance_record_id && ! $treasury->account_id && ($mid = Setting::intermediateAccountId())) {
+                $treasury->account_id = $mid;
             }
 
             // إن لم تُستعمل حوالة ولا بطاقة ولا صك فالمبلغ كله نقدي (حتى لو تغيّر المبلغ دون تحديث خانة النقدي)

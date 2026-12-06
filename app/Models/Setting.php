@@ -15,6 +15,16 @@ class Setting extends Model
     public const SERVICE_REVENUE_ACCOUNT = 'service_revenue_account_id';
     public const MECHANIC_PAYOUT_ACCOUNT = 'mechanic_payout_account_id';
 
+    public const INTERMEDIATE_ACCOUNT = 'intermediate_account_id';
+
+    /** الحساب الوسيط: تُحمَّل عليه الإيصالات غير المرتبطة بأمر صيانة إلى أن يربطها المراجع المالي */
+    public static function intermediateAccountId(): ?int
+    {
+        $v = static::get(self::INTERMEDIATE_ACCOUNT);
+
+        return $v ? (int) $v : null;
+    }
+
     public const INCOME_SERIAL_START = 'income_serial_start';
     public const EXPENSE_SERIAL_START = 'expense_serial_start';
 

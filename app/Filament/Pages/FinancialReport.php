@@ -103,7 +103,7 @@ class FinancialReport extends Page implements HasTable
                     ->label('الحالة')
                     ->multiple()
                     ->options(Treasury::statusLabels())
-                    ->default([Treasury::STATUS_DRAFT, Treasury::STATUS_CONFIRMED]),
+                    ->default([Treasury::STATUS_CONFIRMED]), // الافتراضي المؤكدة فقط؛ أضف "مسودة" لتضمين غير المؤكدة
 
                 Tables\Filters\SelectFilter::make('account_id')
                     ->label('الحساب')

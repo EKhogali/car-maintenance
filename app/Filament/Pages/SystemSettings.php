@@ -42,6 +42,7 @@ class SystemSettings extends Page implements HasForms
             Setting::EARNED_DISCOUNT_ACCOUNT => Setting::earnedDiscountAccountId(),
             Setting::SERVICE_REVENUE_ACCOUNT => Setting::serviceRevenueAccountId(),
             Setting::MECHANIC_PAYOUT_ACCOUNT => Setting::mechanicPayoutAccountId(),
+            Setting::INTERMEDIATE_ACCOUNT => Setting::intermediateAccountId(),
             Setting::INCOME_SERIAL_START => Setting::serialStart('income'),
             Setting::EXPENSE_SERIAL_START => Setting::serialStart('expense'),
         ]);
@@ -76,6 +77,12 @@ class SystemSettings extends Page implements HasForms
                             ->searchable()
                             ->required(),
 
+                        Forms\Components\Select::make(Setting::INTERMEDIATE_ACCOUNT)
+                            ->label('الحساب الوسيط للإيصالات غير المرتبطة')
+                            ->helperText('تُحمَّل عليه إيصالات القبض المسجلة بلا أمر صيانة (مثلا زبون يسدد قيمة متأخرة على أمر مقفل) إلى أن يربطها المراجع المالي. إيصالات هذا الحساب وحدها تُطبع قبل التأكيد.')
+                            ->options(fn() => Account::query()->orderBy('name')->pluck('name', 'id'))
+                            ->searchable(),
+
                         Forms\Components\Select::make(Setting::EARNED_DISCOUNT_ACCOUNT)
                             ->label('حساب الخصم المكتسب')
                             ->helperText('يُحمَّل عليه الخصم الذي يقدمه المورد على فاتورة القطع (يظهر ضمن الإيرادات في التقارير).')
@@ -108,6 +115,7 @@ class SystemSettings extends Page implements HasForms
             Setting::put($key, $data[$key] ?? null);
         }
 
+        Setting::put(Setting::INTERMEDIATE_ACCOUNT, filled($data[Setting::INTERMEDIATE_ACCOUNT] ?? null) ? (int) $data[Setting::INTERMEDIATE_ACCOUNT] : null);
         foreach ([Setting::INCOME_SERIAL_START, Setting::EXPENSE_SERIAL_START] as $key) {
             Setting::put($key, filled($data[$key] ?? null) ? (int) $data[$key] : null);
         }
