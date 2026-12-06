@@ -24,6 +24,22 @@ class EditMaintenanceRecord extends EditRecord
 {
     protected static string $resource = MaintenanceRecordResource::class;
 
+    /** أحداث أزرار البطاقات (الأزرار نفسها مخفية في الرأس، وتُفتح نوافذها من البطاقات) */
+    protected $listeners = [
+        'paySupplierFromCard' => 'openPaySupplierModal',
+        'earnedDiscountFromCard' => 'openEarnedDiscountModal',
+    ];
+
+    public function openPaySupplierModal(): void
+    {
+        $this->mountAction('pay_supplier');
+    }
+
+    public function openEarnedDiscountModal(): void
+    {
+        $this->mountAction('earned_discount');
+    }
+
     /** تبويب "قطع الغيار" (التكلفة والزيادة والمورد) يظهر بجانب بيانات الأمر بدل أسفل الصفحة حتى لا يُفقد */
     public function hasCombinedRelationManagerTabsWithContent(): bool
     {
@@ -68,23 +84,7 @@ class EditMaintenanceRecord extends EditRecord
                 ->visible(fn() => $customer && auth()->user()?->can('view_any_customer'))
                 ->url(fn() => CustomerResource::getUrl('edit', ['record' => $customer])),
 
-            Actions\Action::make('add_payment')
-                ->label('إضافة دفعة')
-                ->icon('heroicon-o-banknotes')
-                ->color('success')
-                ->visible(fn() => auth()->user()?->can('create_treasury'))
-                ->url(IncomeReceiptResource::getUrl('create', ['maintenance_record_id' => $record->id])),
-
-            // إذن صرف للفني: جزء من مستحقاته أو كلها (الحساب يُختار من النموذج، والمبلغ يُكتب)
-            Actions\Action::make('pay_mechanic')
-                ->label('صرف للفني')
-                ->icon('heroicon-o-user-circle')
-                ->color('warning')
-                ->visible(fn() => $record->mechanic_id && auth()->user()?->can('create_treasury'))
-                ->url(ExpenseReceiptResource::getUrl('create', [
-                    'maintenance_record_id' => $record->id,
-                    'mechanic_id' => $record->mechanic_id,
-                ])),
+            // استلام دفعة وصرف للفني ودفعة لمورد وخصم مكتسب: أزرارها داخل بطاقات الأمر أعلى الصفحة
 
             // فاتورة الزبون: الأرقام التي تعطيها الشركة للزبون (أسعار البيع، بلا تكلفة الشراء)
             PagePrintAction::make('customer_invoice')
@@ -98,6 +98,7 @@ class EditMaintenanceRecord extends EditRecord
                 ->label('إضافة خصم مكتسب')
                 ->icon('heroicon-o-receipt-percent')
                 ->color('success')
+                ->extraAttributes(['style' => 'display:none'])
                 ->visible(fn() => ! $record->isClosed())
                 ->modalHeading('خصم مكتسب من المورد')
                 ->modalDescription('مثال: فاتورة القطع من المورد 1500 وقدّم المورد خصما 100: تبقى القطع 1500 كما هي، ويُثبَّت الخصم 100 كإيراد مكتسب.')
@@ -234,7 +235,8 @@ class EditMaintenanceRecord extends EditRecord
             ->label('دفعة لمورد')
             ->icon('heroicon-o-arrow-up-tray')
             ->color('warning')
-            ->visible(fn() => auth()->user()?->can('create_treasury') && $record->partUsages()->whereNotNull('supplier_id')->exists())
+            ->extraAttributes(['style' => 'display:none']) // يُفتح من بطاقة "إجمالي المصروفات"
+            ->visible(fn() => auth()->user()?->can('create_treasury') && ! $record->isClosed() && $record->partUsages()->whereNotNull('supplier_id')->exists())
             ->modalHeading('دفعة لمورد من قيمة قطع الغيار')
             ->modalDescription('اختر المورد ثم القطع التي تريد دفع ثمنها. المبلغ = مجموع تكلفة القطع المختارة، ولا يُكتب يدويا. يُنشأ إذن صرف (مسودة) تؤكده ثم تطبعه.')
             ->modalWidth('2xl')

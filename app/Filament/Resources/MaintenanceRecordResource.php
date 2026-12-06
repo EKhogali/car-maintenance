@@ -218,11 +218,13 @@ class MaintenanceRecordResource extends Resource
 
             // الخدمات وقطع الغيار في تبويبين بجدولين (الإضافة من نافذة منبثقة)؛ هنا الخصم والخصم المكتسب فقط.
             // الإجماليات تُحسب في الخادم عند الحفظ وتظهر في بطاقات أعلى الصفحة، فلا حساب بطيء عند التنقل بين الحقول.
-            Forms\Components\Section::make('الخصم')
+            // الخصم المسموح والخصم المكتسب لا يظهران إلا بعد حفظ رأس الأمر أول مرة (بعد التخزين الأولي)
+            Forms\Components\Section::make('الخصم المسموح')
+                ->visible(fn(string $operation) => $operation !== 'create')
                 ->schema([
                     Forms\Components\TextInput::make('discount')
-                        ->label('الخصم على الخدمات')
-                        ->helperText('يُخصم من إجمالي الخدمات فقط (لا من قطع الغيار)، ولا يزيد عن إجمالي الخدمات. يُحسب الإجمالي النهائي عند الحفظ.')
+                        ->label('الخصم المسموح (على الخدمات)')
+                        ->helperText('يُخصم من إجمالي الخدمات فقط (لا من قطع الغيار)، ولا يزيد عن إجمالي الخدمات، ولا يؤثر على أتعاب الفني (تُحسب نسبته من إجمالي الخدمات قبل الخصم). يُحسب الإجمالي النهائي عند الحفظ.')
                         ->numeric()
                         ->minValue(0)
                         ->default(0)
@@ -237,7 +239,8 @@ class MaintenanceRecordResource extends Resource
 
             // الخصم المكتسب: خصم يقدمه المورد على فاتورة القطع. لا يغيّر قيمة القطع ولا ما يدفعه الزبون،
             // ويُحمَّل على حساب الخصم المكتسب (من الإعدادات العامة) ويظهر ضمن الإيرادات في التقارير.
-            Forms\Components\Section::make('الخصم المكتسب من المورد')
+            Forms\Components\Section::make('الخصم المكتسب')
+                ->visible(fn(string $operation) => $operation !== 'create')
                 ->description('مثال: فاتورة القطع من المورد 1500 وقدّم المورد خصما 100: تبقى القطع بقيمتها 1500 كما هي، ويُثبَّت الخصم 100 كإيراد مكتسب.')
                 ->schema([
                     Forms\Components\Select::make('earned_discount_supplier_id')
@@ -389,10 +392,10 @@ class MaintenanceRecordResource extends Resource
 
                 // إضافة أمر قبض مرتبط بهذا الأمر مباشرة
                 Tables\Actions\Action::make('add_payment')
-                    ->label('إضافة دفعة')
+                    ->label('استلام دفعة')
                     ->icon('heroicon-o-banknotes')
                     ->color('success')
-                    ->visible(fn() => auth()->user()?->can('create_treasury'))
+                    ->visible(fn($record) => auth()->user()?->can('create_treasury') && ! $record->isClosed())
                     ->url(fn($record) => \App\Filament\Resources\IncomeReceiptResource::getUrl('create', [
                         'maintenance_record_id' => $record->id,
                     ])),
@@ -402,7 +405,7 @@ class MaintenanceRecordResource extends Resource
                     ->label('إضافة إذن صرف')
                     ->icon('heroicon-o-arrow-up-tray')
                     ->color('warning')
-                    ->visible(fn() => auth()->user()?->can('create_treasury'))
+                    ->visible(fn($record) => auth()->user()?->can('create_treasury') && ! $record->isClosed())
                     ->url(fn($record) => \App\Filament\Resources\ExpenseReceiptResource::getUrl('create', array_filter([
                         'maintenance_record_id' => $record->id,
                         'mechanic_id' => $record->mechanic_id,
