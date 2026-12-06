@@ -44,6 +44,7 @@ class PartResource extends Resource
 {
     return $table
         ->columns([
+            TextColumn::make('id')->label('رقم القطعة')->sortable()->searchable(),
             TextColumn::make('name')->label('اسم القطعة')->searchable(),
             TextColumn::make('code')->label('الرمز')->toggleable(),
             TextColumn::make('price')->label('السعر')

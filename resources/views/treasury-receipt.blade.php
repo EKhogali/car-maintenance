@@ -99,7 +99,7 @@
             @if ($remainingInfo)
                 <tr>
                     <td style="{{ $label }} border-width: 2px;">{{ $remainingInfo['label'] }}:</td>
-                    <td style="{{ $cell }} border-width: 2px; font-size: 16px;"><strong><bdi class="n">{{ Fmt::money($remainingInfo['value']) }}</bdi> د.ل</strong> ({{ $remainingInfo['scope'] }})</td>
+                    <td style="{{ $cell }} border-width: 2px; font-size: 16px;"><strong><bdi class="n">{{ Fmt::money($remainingInfo['value']) }}</bdi> د.ل</strong></td>
                 </tr>
             @endif
             <!-- التفقيط تحت المبلغ وقبل طريقة الدفع -->
@@ -141,23 +141,12 @@
             </div>
         </div>
 
-        <!-- التذييل: بيانات التواصل (من الإيصال الورقي للشركة)، ثم تاريخ الطباعة وعددها -->
-        <div style="border-top: 1px solid #000; padding-top: 8px; font-size: 12px; text-align: center; margin-top: 20px; line-height: 1.9;">
-            <div>العنوان: طرابلس - فرع جنزور العلوي</div>
-            <div>
-                الهاتف: <bdi class="n">+218 92 804 3777</bdi> &nbsp;|&nbsp; <bdi class="n">+218 91 804 3777</bdi>
-            </div>
-            <div>
-                الموقع: <bdi class="n">www.aqssat.ly</bdi> &nbsp;|&nbsp; البريد: <bdi class="n">cars@aqssat.ly</bdi>
-            </div>
-            <div style="font-size: 11px; margin-top: 4px;">
-                تاريخ الطباعة: <bdi class="n">{{ now()->format(Fmt::DATETIME) }}</bdi>
-                — طبع بواسطة: {{ auth()->user()?->name ?? '-' }}
-                @if ($creatorName) — أدخل السجل: {{ $creatorName }} @endif
-                — عدد مرات الطباعة: <bdi class="n">{{ $printNo }}</bdi>
-                @if ($copies > 1) — عدد النسخ: <bdi class="n">{{ $copies }}</bdi> @endif
-            </div>
-        </div>
+        @php
+            $extraFooter = 'عدد مرات الطباعة: <bdi class="n">' . $printNo . '</bdi>'
+                . ($creatorName ? ' — أدخل السجل: ' . e($creatorName) : '')
+                . ($copies > 1 ? ' — عدد النسخ: <bdi class="n">' . $copies . '</bdi>' : '');
+        @endphp
+        @include('partials.print-footer', ['extra' => $extraFooter])
     </div>
 
 @endfor

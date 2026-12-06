@@ -1,14 +1,13 @@
 <?php
 
+use App\Http\Controllers\SharedDocumentController;
 use Illuminate\Support\Facades\Route;
-use App\Models\MaintenanceRecord;
 
 Route::get('/', function () {
     return view('welcome');
 });
 
-Route::get('/test-invoice/{id}', function ($id) {
-    $record = MaintenanceRecord::with(['car.customer', 'mechanic', 'serviceTypes'])->findOrFail($id);
-    return view('customer-invoice', compact('record'));
-});
+// مستند مشارك برابط مؤقت (فاتورة زبون / إيصال) للإرسال بواتساب أو بريد؛ الرابط عشوائي ويحدّ بعدد مرات الطلب
+Route::get('/d/{token}', [SharedDocumentController::class, 'show'])->middleware('throttle:60,1')->name('shared-document');
 
+// ملاحظة: حُذف مسار /test-invoice/{id} العام (كان يعرض فاتورة أي أمر بلا تسجيل دخول)

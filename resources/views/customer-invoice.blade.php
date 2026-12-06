@@ -1,167 +1,144 @@
-<style>bdi { unicode-bidi: isolate; padding: 0 2px; }</style>
-<div style="font-family: Arial, sans-serif; direction: rtl; color: #000; font-size: 14px; padding: 20px;" dir="rtl">
+{{-- فاتورة الزبون: جداول بحدود فقط (بلا تعبئات ملونة لتوفير الحبر)، وفيها كل أوامر القبض الخاصة بالأمر --}}
+@php
+    use App\Support\Fmt;
 
-    <!-- Header -->
-    <div style="display:flex; align-items:center; border-bottom:2px solid #1B2A6B; padding-bottom:10px; margin-bottom:20px;">
-        <img src="{{ asset('images/logo-cropped.png') }}" alt="logo" style="width:90px; height:auto; margin-left:25px;"> {{-- ✅ Maximized --}}
+    $cell = 'padding: 5px 7px; border: 1px solid #555;';
+    $head = $cell . ' font-weight: bold; text-align: center;';
+    $ctr = $cell . ' text-align: center;';
+    $label = $cell . ' font-weight: bold; width: 22%;';
+
+    $serviceTotal = (float) $record->services->sum('price');
+    $partsTotal = (float) $record->partUsages->sum(fn($u) => $u->unit_price * $u->quantity);
+    $discount = (float) ($record->discount ?? 0);
+    $net = round($serviceTotal + $partsTotal - $discount, 3);
+
+    // أوامر القبض غير الملغاة المرتبطة بالأمر، بتواريخها وقيمها وتوزيع الدفع
+    $receipts = $record->receipts()->where('type', 'income')->effective()->orderBy('transaction_date')->orderBy('id')->get();
+    $receiptsPaid = (float) $receipts->sum('amount');
+    $advance = (float) ($record->advance_payment ?? 0);
+    $remaining = round($net - $advance - $receiptsPaid, 3);
+@endphp
+<style>bdi { unicode-bidi: isolate; padding: 0 2px; }</style>
+<div style="font-family: Arial, sans-serif; direction: rtl; color: #000; font-size: 13px; padding: 14px 18px;" dir="rtl">
+
+    <div style="display:flex; align-items:center; border-bottom:2px solid #000; padding-bottom:8px; margin-bottom:10px;">
+        <img src="{{ asset('images/logo-cropped.png') }}" alt="logo" style="width:80px; height:auto; margin-left:20px;">
         <div>
-            <h2 style="margin:0; color:#1B2A6B;">شركة أقساط لبيع السيارات</h2>
-            <p style="margin:0;">مركز الصيانة فرع جنزور</p>
+            <div style="font-size: 20px; font-weight: bold;">شركة أقساط لبيع السيارات</div>
+            <div>مركز الصيانة فرع جنزور</div>
         </div>
     </div>
 
-    <!-- Title -->
-    <div style=" color:#1B2A6B; border-right:4px solid #3AA6D8; padding: 6px; font-weight: bold;">فاتورة صيانة</div>
+    <div style="text-align:center; font-weight: bold; font-size: 18px; margin: 6px 0 10px;">
+        <span style="border: 1.5px solid #000; padding: 3px 26px; display:inline-block;">فاتورة صيانة</span>
+    </div>
 
-    <!-- Customer & Car Info -->
-    <table style="width: 100%; border-collapse: collapse; margin-top: 10px;">
+    <table style="width: 100%; border-collapse: collapse;">
         <tr>
-            <td style="padding: 5px;"><strong>رقم أمر الصيانة:</strong></td>
-            <td style="padding: 5px;"><strong>{{ $record->id }}</strong></td>
+            <td style="{{ $label }}">رقم أمر الصيانة:</td>
+            <td style="{{ $cell }}"><strong><bdi>{{ $record->id }}</bdi></strong></td>
+            <td style="{{ $label }}">تاريخ الخدمة:</td>
+            <td style="{{ $cell }}"><bdi>{{ Fmt::date($record->service_date) }}</bdi></td>
         </tr>
         <tr>
-            <td style="padding: 5px;"><strong>الزبون:</strong></td>
-            <td style="padding: 5px;">{{ $record->car->customer->name }}</td>
+            <td style="{{ $label }}">الزبون:</td>
+            <td style="{{ $cell }}">{{ $record->car->customer->name ?? '-' }}</td>
+            <td style="{{ $label }}">الفني:</td>
+            <td style="{{ $cell }}">{{ $record->mechanic->name ?? '-' }}</td>
         </tr>
         <tr>
-            <td style="padding: 5px;"><strong>السيارة:</strong></td>
-            <!-- <td style="padding: 5px;">{{ $record->car->make }} - {{ $record->car->model }} -  <br> {{ $record->car->license_plate }}</td> -->
-            <td style="padding: 5px;">
-                {{ $record->car->make }} - {{ $record->car->model }} - {{ $record->car->vin }}<br>
-                رقم اللوحة: <bdi>{{ $record->car->license_plate }}</bdi><br>
-                قراءة العداد: <bdi>{{ $record->odometer_reading }}</bdi>
+            <td style="{{ $label }}">السيارة:</td>
+            <td style="{{ $cell }}" colspan="3">
+                {{ $record->car->make }} - {{ $record->car->model }} @if ($record->car->vin) - <bdi>{{ $record->car->vin }}</bdi> @endif
+                — اللوحة: <bdi>{{ $record->car->license_plate }}</bdi>
+                — العداد: <bdi>{{ $record->odometer_reading }}</bdi>
             </td>
-
-        </tr>
-        <tr>
-            <td style="padding: 5px;"><strong>تاريخ الخدمة:</strong></td>
-            <td style="padding: 5px;">{{ \App\Support\Fmt::date($record->service_date) }}</td>
         </tr>
     </table>
 
-    <!-- Services Table -->
-    <div style=" color:#1B2A6B; border-right:4px solid #3AA6D8; padding: 6px; font-weight: bold; margin-top: 20px;">الخدمات المقدمة
-    </div>
-    <table style="width: 100%; border-collapse: collapse;" border="1">
-        <thead>
-            <tr style="">
-                <th style="padding: 6px;">الخدمة</th>
-                <!-- <th style="padding: 6px;">السعر</th> -->
-            </tr>
-        </thead>
+    <div style="font-weight: bold; margin: 10px 0 3px;">الخدمات المقدمة</div>
+    <table style="width: 100%; border-collapse: collapse;">
+        <thead><tr><th style="{{ $head }}">الخدمة</th></tr></thead>
         <tbody>
-            @php $serviceTotal = 0; @endphp
-
-            @foreach ($record->services as $service)
-                @php $serviceTotal += $service->price; @endphp
-                <tr>
-                    <td style="padding: 6px;">{{ $service->serviceType->name ?? '-' }}</td>
-                </tr>
-            @endforeach
+            @forelse ($record->services as $service)
+                <tr><td style="{{ $cell }}">{{ $service->serviceType->name ?? '-' }}</td></tr>
+            @empty
+                <tr><td style="{{ $cell }} text-align:center;">لا توجد خدمات</td></tr>
+            @endforelse
         </tbody>
     </table>
 
-    <!-- Parts Table (With Price and Subtotal) -->
-    <div style=" color:#1B2A6B; border-right:4px solid #3AA6D8; padding: 6px; font-weight: bold; margin-top: 20px;">القطع المستخدمة
-    </div>
-    <table style="width: 100%; border-collapse: collapse;" border="1">
+    <div style="font-weight: bold; margin: 10px 0 3px;">القطع المستخدمة</div>
+    <table style="width: 100%; border-collapse: collapse;">
         <thead>
-            <tr style="">
-                <th style="padding: 6px; text-align: center; vertical-align: middle;">القطعة</th>
-                <th style="padding: 6px; text-align: center; vertical-align: middle;">الكمية</th>
-                <th style="padding: 6px; text-align: center; vertical-align: middle;">سعر الوحدة</th>
-                <th style="padding: 6px; text-align: center; vertical-align: middle;">الإجمالي</th>
+            <tr>
+                <th style="{{ $head }}">القطعة</th>
+                <th style="{{ $head }}">الكمية</th>
+                <th style="{{ $head }}">سعر الوحدة</th>
+                <th style="{{ $head }}">الإجمالي</th>
             </tr>
         </thead>
         <tbody>
-            @php $partsTotal = 0; @endphp
-            @foreach ($record->partUsages as $usage)
-                @php
-                    $subtotal = $usage->unit_price * $usage->quantity;
-                    $partsTotal += $subtotal;
-                @endphp
+            @forelse ($record->partUsages as $usage)
                 <tr>
-                    <td style="padding: 6px; text-align: center; vertical-align: middle;">{{ $usage->part->name }}</td>
-                    <td style="padding: 6px; text-align: center; vertical-align: middle;">{{ $usage->quantity }}</td>
-                    <td style="padding: 6px; text-align: center; vertical-align: middle;">
-                        {{ number_format($usage->unit_price, 3) }}</td>
-                    <td style="padding: 6px; text-align: center; vertical-align: middle;">{{ number_format($subtotal, 3) }}
-                    </td>
+                    <td style="{{ $cell }}">{{ $usage->part->name ?? '-' }}</td>
+                    <td style="{{ $ctr }}"><bdi>{{ (float) $usage->quantity + 0 }}</bdi></td>
+                    <td style="{{ $ctr }}"><bdi>{{ Fmt::money($usage->unit_price) }}</bdi></td>
+                    <td style="{{ $ctr }}"><bdi>{{ Fmt::money($usage->unit_price * $usage->quantity) }}</bdi></td>
                 </tr>
-            @endforeach
+            @empty
+                <tr><td style="{{ $cell }} text-align:center;" colspan="4">لا توجد قطع</td></tr>
+            @endforelse
         </tbody>
     </table>
 
-
-    <!-- Totals -->
-    <div style=" padding: 6px; font-weight: bold; margin-top: 20px;">الإجمالي</div>
-    <table style="width: 100%; border-collapse: collapse; margin-bottom: 30px;">
-
-
-        <tr>
-            <td style="padding: 5px;"><strong>إجمالي الخدمات:</strong></td>
-            <td style="padding: 5px;">{{ number_format($serviceTotal, 3) }} د.ل</td>
-        </tr>
-        <tr>
-            <td style="padding: 5px;"><strong>إجمالي قطع الغيار:</strong></td>
-            <td style="padding: 5px;">{{ number_format($partsTotal, 3) }} د.ل</td>
-        </tr>
-        <tr>
-            <td style="padding: 5px;"><strong>المجموع الفرعي:</strong></td>
-            <td style="padding: 5px;">{{ number_format($serviceTotal + $partsTotal, 3) }} د.ل</td>
-        </tr>
-        <tr>
-            <td style="padding: 5px;"><strong>الخصم:</strong></td>
-            <td style="padding: 5px;">{{ number_format($record->discount, 3) }} د.ل</td>
-        </tr>
-        <tr>
-            <td style="padding: 5px; color:#1B2A6B; font-weight:bold;"><strong>الإجمالي بعد الخصم:</strong></td>
-            <td style="padding: 5px; color:#1B2A6B; font-weight:bold;">
-                {{ number_format(($serviceTotal + $partsTotal) - $record->discount, 3) }} د.ل</td>
-        </tr>
-        @if($record->advance_payment > 0)
+    <div style="font-weight: bold; margin: 10px 0 3px;">أوامر القبض (الدفعات)</div>
+    <table style="width: 100%; border-collapse: collapse;">
+        <thead>
             <tr>
-                <td style="padding: 5px;"><strong>الدفعة المقدمة:</strong></td>
-                <td style="padding: 5px;">{{ number_format($record->advance_payment, 3) }} د.ل</td>
+                <th style="{{ $head }}">الرقم</th>
+                <th style="{{ $head }}">التاريخ</th>
+                <th style="{{ $head }}">نقدي</th>
+                <th style="{{ $head }}">حوالة</th>
+                <th style="{{ $head }}">بطاقة</th>
+                <th style="{{ $head }}">صك</th>
+                <th style="{{ $head }}">القيمة</th>
             </tr>
-        @endif
-        @php
-            // المدفوع بأوامر القبض المرتبطة بالأمر (غير الملغاة)، ثم المتبقي على الزبون = المستحق − الدفعة المقدمة − الإيصالات
-            $receiptsPaid = round($record->paidAmount() - (float) $record->advance_payment, 3);
-            $remaining = round(($serviceTotal + $partsTotal) - $record->discount - $record->paidAmount(), 3);
-        @endphp
-        @if($receiptsPaid > 0)
-            <tr>
-                <td style="padding: 5px;"><strong>المدفوع بأوامر قبض:</strong></td>
-                <td style="padding: 5px;"><bdi>{{ number_format($receiptsPaid, 3) }}</bdi> د.ل</td>
-            </tr>
-        @endif
-        <tr>
-            <td style="padding: 5px; font-weight:bold; border-top: 1.5px solid #000;"><strong>المتبقي على الزبون:</strong></td>
-            <td style="padding: 5px; font-weight:bold; border-top: 1.5px solid #000;">
-                <bdi>{{ number_format($remaining, 3) }}</bdi> د.ل
-            </td>
-        </tr>
-
-
-        <tr>
-            <td style="padding: 5px;"><strong>الميكانيكي:</strong></td>
-            <td style="padding: 5px;">{{ $record->mechanic->name ?? '-' }}</td>
-        </tr>
-        <!-- <tr>
-            <td style="padding: 5px;"><strong>قراءة العداد:</strong></td>
-            <td style="padding: 5px;">{{ $record->odometer_reading }} كم</td>
-        </tr> -->
+        </thead>
+        <tbody>
+            @if ($advance > 0)
+                <tr>
+                    <td style="{{ $ctr }}">دفعة مقدمة</td>
+                    <td style="{{ $ctr }}"><bdi>{{ Fmt::date($record->service_date) }}</bdi></td>
+                    <td style="{{ $ctr }}" colspan="4">-</td>
+                    <td style="{{ $ctr }}"><bdi>{{ Fmt::money($advance) }}</bdi></td>
+                </tr>
+            @endif
+            @forelse ($receipts as $r)
+                <tr>
+                    <td style="{{ $ctr }}"><bdi>{{ $r->display_no }}</bdi></td>
+                    <td style="{{ $ctr }}"><bdi>{{ Fmt::date($r->transaction_date) }}</bdi></td>
+                    @foreach (['cash_amount', 'transfer_amount', 'card_amount', 'cheque_amount'] as $f)
+                        <td style="{{ $ctr }}"><bdi>{{ (float) $r->{$f} > 0 ? Fmt::money($r->{$f}) : '-' }}</bdi></td>
+                    @endforeach
+                    <td style="{{ $ctr }}"><strong><bdi>{{ Fmt::money($r->amount) }}</bdi></strong></td>
+                </tr>
+            @empty
+                @if ($advance <= 0)
+                    <tr><td style="{{ $cell }} text-align:center;" colspan="7">لا توجد دفعات</td></tr>
+                @endif
+            @endforelse
+        </tbody>
     </table>
 
-    <!-- Footer -->
-    <div
-        style="border-top: 1px solid #ccc; padding-top: 12px; font-size: 13px; text-align: center; margin-top: 40px; color: #1B2A6B; line-height: 1.8;">
-        <div>الموقع الإلكتروني: www.aqssat.ly</div>
-        <div>البريد الإلكتروني: cars@aqssat.ly</div>
-        <div>الهـواتف: 0918043777 / 0928043777</div>
-        <div style="color: #888;">{{ now()->format(\App\Support\Fmt::DATETIME) }} — طبع بواسطة: {{ auth()->user()?->name }}</div>
-    </div>
+    <table style="width: 62%; border-collapse: collapse; margin: 12px 0 0 auto;">
+        <tr><td style="{{ $label }} width: 55%;">إجمالي الخدمات</td><td style="{{ $cell }}"><bdi>{{ Fmt::money($serviceTotal) }}</bdi> د.ل</td></tr>
+        <tr><td style="{{ $label }}">إجمالي قطع الغيار</td><td style="{{ $cell }}"><bdi>{{ Fmt::money($partsTotal) }}</bdi> د.ل</td></tr>
+        <tr><td style="{{ $label }}">الخصم</td><td style="{{ $cell }}"><bdi>{{ Fmt::money($discount) }}</bdi> د.ل</td></tr>
+        <tr><td style="{{ $label }}">الإجمالي بعد الخصم</td><td style="{{ $cell }}"><strong><bdi>{{ Fmt::money($net) }}</bdi> د.ل</strong></td></tr>
+        <tr><td style="{{ $label }}">إجمالي المدفوع</td><td style="{{ $cell }}"><bdi>{{ Fmt::money($receiptsPaid + $advance) }}</bdi> د.ل</td></tr>
+        <tr><td style="{{ $label }} border-width: 2px;">المتبقي على الزبون</td><td style="{{ $cell }} border-width: 2px; font-size: 15px;"><strong><bdi>{{ Fmt::money($remaining) }}</bdi> د.ل</strong></td></tr>
+    </table>
 
-
+    @include('partials.print-footer')
 </div>

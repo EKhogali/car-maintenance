@@ -233,6 +233,18 @@ class MaintenanceRecord extends Model
         return round((float) $this->due - $this->incomeReceiptsTotal(), 3);
     }
 
+    /** إيراد الخدمات = إجمالي الخدمات بعد الخصم المسموح */
+    public function servicesRevenue(): float
+    {
+        return round(max(0, (float) $this->services()->sum('price') - (float) $this->discount), 3);
+    }
+
+    /** مكسب القطع = مجموع (سعر الزبون − التكلفة) × الكمية؛ القطع بلا تكلفة مسجلة لا مكسب فيها */
+    public function partsProfit(): float
+    {
+        return round((float) $this->partUsages()->get()->sum(fn($p) => ((float) $p->unit_price - (float) ($p->cost_price ?? $p->unit_price)) * (float) $p->quantity), 3);
+    }
+
     /** المتبقي للفني عن هذا الأمر = نصيبه − المصروف له (أذونات صرف غير ملغاة مرتبطة بالأمر) */
     public function mechanicRemainingAmount(): float
     {

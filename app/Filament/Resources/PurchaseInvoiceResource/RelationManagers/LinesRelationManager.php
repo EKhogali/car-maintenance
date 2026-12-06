@@ -42,7 +42,7 @@ class LinesRelationManager extends RelationManager
                     Forms\Components\TextInput::make('name')->label('اسم القطعة')->required()->maxLength(255),
                     Forms\Components\TextInput::make('price')->label('السعر')->numeric()->default(0)->required(),
                 ])
-                ->createOptionUsing(fn(array $data) => Part::create($data + ['quantity' => 0])->getKey())
+                ->createOptionUsing(fn(array $data) => Part::create($data)->getKey())
                 ->createOptionModalHeading('إضافة قطعة جديدة'),
             Forms\Components\TextInput::make('quantity')->label('الكمية')->numeric()->minValue(0.01)->default(1)->required(),
             Forms\Components\TextInput::make('cost_price')->label('سعر التكلفة للوحدة')->numeric()->minValue(0)->prefix('د.ل')->required(),

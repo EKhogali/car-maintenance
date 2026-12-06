@@ -32,7 +32,7 @@ class ActivityObserver
 
     public function created(Model $m): void
     {
-        ActivityLogger::log('create', 'إضافة ' . $this->describe($m), $m);
+        ActivityLogger::log('create', 'إضافة ' . $this->describe($m), $m, [], ['البيانات' => ActivityLogger::snapshot($m)]);
     }
 
     public function updated(Model $m): void

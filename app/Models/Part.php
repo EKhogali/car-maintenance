@@ -11,6 +11,7 @@ class Part extends Model
     use HasFactory;
     protected $fillable = [
         'name',
+        'code',
         'description',
         'price',
         'quantity',

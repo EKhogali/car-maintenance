@@ -14,6 +14,7 @@ class ListParts extends ListRecords
     {
         return [
             \App\Filament\Actions\ExportTableAction::make(),
+            ...\App\Filament\Actions\MasterDataSheetActions::make('parts', 'update_part'),
             Actions\CreateAction::make(),
         ];
     }

@@ -98,7 +98,13 @@ trait HasReceiptNavigation
         $order = $this->getRecord()->maintenanceRecord;
         $customer = $order?->car?->customer;
 
+        $share = array_map(
+            fn($a) => $a->visible(fn() => $this->getRecord()->canPrint() && auth()->user()?->can('view_any_treasury')),
+            \App\Filament\Actions\ShareDocumentActions::make(fn() => \App\Filament\Actions\ShareDocumentActions::receiptInfo($this->getRecord()->loadMissing(['customer', 'supplier', 'mechanic', 'maintenanceRecord.car.customer']))),
+        );
+
         return [
+            ...$share,
             Actions\Action::make('go_order')
                 ->label($order ? 'العودة إلى أمر الصيانة #' . $order->id : 'أمر الصيانة')
                 ->icon('heroicon-o-arrow-right')

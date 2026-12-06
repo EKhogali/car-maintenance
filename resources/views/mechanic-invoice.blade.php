@@ -76,12 +76,6 @@
     </tr>
     </table>
 
-    {{-- Footer --}}
-    <div style="border-top:1px solid #ccc; margin-top:35px; padding-top:10px; font-size:13px; color:#1B2A6B; text-align:center; line-height:1.7;">
-        <div>www.aqssat.ly</div>
-        <div>cars@aqssat.ly</div>
-        <div>الهـواتف: 0918043777 / 0928043777</div>
-        <div style="color:#888;">{{ now()->format(\App\Support\Fmt::DATETIME) }} — طبع بواسطة: {{ auth()->user()?->name }}</div>
-    </div>
+    @include('partials.print-footer')
 
 </div>

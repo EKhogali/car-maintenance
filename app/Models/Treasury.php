@@ -424,9 +424,10 @@ class Treasury extends Model
             }
 
             // إن لم تُستعمل حوالة ولا بطاقة ولا صك فالمبلغ كله نقدي (حتى لو تغيّر المبلغ دون تحديث خانة النقدي)
+            // النقدي = المبلغ − (حوالة + بطاقة + صك)
             $others = collect(['transfer_amount', 'card_amount', 'cheque_amount'])->sum(fn($f) => (float) ($treasury->{$f} ?? 0));
-            if ($others == 0 && $treasury->amount > 0) {
-                $treasury->cash_amount = $treasury->amount;
+            if ($treasury->amount > 0) {
+                $treasury->cash_amount = round(max(0, (float) $treasury->amount - $others), 3);
             }
         });
 

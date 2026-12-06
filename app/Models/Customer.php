@@ -18,7 +18,42 @@ class Customer extends Model
         'state',
         'zip_code',
         'national_id',
+        'notes',
+        'customer_type',        // individual | company
+        'representative_name',
+        'representative_phone',
+        'company_activity',
+        'legal_form',
+        'company_notes',        // ملاحظات منسقة (HTML)
     ];
+
+    public const TYPE_INDIVIDUAL = 'individual';
+    public const TYPE_COMPANY = 'company';
+
+    public static function typeLabels(): array
+    {
+        return [self::TYPE_INDIVIDUAL => 'فرد', self::TYPE_COMPANY => 'شركة'];
+    }
+
+    /** الأنواع القانونية للشركات */
+    public static function legalForms(): array
+    {
+        return [
+            'ذات مسؤولية محدودة' => 'ذات مسؤولية محدودة',
+            'مساهمة' => 'مساهمة',
+            'قابضة' => 'قابضة',
+            'تضامن' => 'تضامن',
+            'توصية بسيطة' => 'توصية بسيطة',
+            'مؤسسة فردية' => 'مؤسسة فردية',
+            'شخص واحد' => 'شخص واحد',
+            'أخرى' => 'أخرى',
+        ];
+    }
+
+    public function isCompany(): bool
+    {
+        return $this->customer_type === self::TYPE_COMPANY;
+    }
 
     public function cars()
 {

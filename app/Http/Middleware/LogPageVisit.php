@@ -15,7 +15,7 @@ use Illuminate\Http\Request;
 class LogPageVisit
 {
     /** صفحات التقارير: فتحها = طلب تقرير */
-    private const REPORT_PAGES = ['financial-report', 'account-statement', 'payment-method-ledger', 'mechanic-statement', 'maintenance-reports'];
+    private const REPORT_PAGES = ['financial-report', 'account-statement', 'payment-method-ledger', 'mechanic-statement', 'maintenance-reports', 'revenue-report'];
 
     public function handle(Request $request, Closure $next)
     {

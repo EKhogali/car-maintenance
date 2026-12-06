@@ -96,4 +96,7 @@
             والصرف للفني يكون بإذن صرف تختار فيه الفني.
         </p>
     @endunless
+    @if ($print)
+        @include('partials.print-footer')
+    @endif
 </div>

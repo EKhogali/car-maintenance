@@ -45,6 +45,10 @@ class ActivityLogResource extends Resource
                     }),
                 Tables\Columns\TextColumn::make('description')->label('التفاصيل')->wrap()->searchable()
                     ->extraAttributes(['style' => 'min-width: 22rem; white-space: normal;']),
+                Tables\Columns\TextColumn::make('explanation')->label('شرح العملية')
+                    ->state(fn(ActivityLog $record) => ActivityLogger::explain($record->event, $record->properties))
+                    ->placeholder('-')->wrap()->limit(300)
+                    ->extraAttributes(['style' => 'min-width: 22rem; white-space: normal;']),
                 Tables\Columns\TextColumn::make('customer.name')->label('الزبون')->placeholder('-')
                     ->url(fn(ActivityLog $r) => $r->customer_id ? CustomerResource::getUrl('edit', ['record' => $r->customer_id]) : null)
                     ->toggleable(),

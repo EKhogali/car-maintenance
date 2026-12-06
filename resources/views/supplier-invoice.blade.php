@@ -65,7 +65,5 @@
         <div style="text-align: center;">المستلم:<br><br>____________________</div>
     </div>
 
-    <div style="border-top: 1px solid #000; padding-top: 8px; font-size: 12px; text-align: center; margin-top: 30px;">
-        تاريخ الطباعة: <bdi>{{ now()->format(Fmt::DATETIME) }}</bdi> — طبع بواسطة: {{ auth()->user()?->name }}
-    </div>
+    @include('partials.print-footer')
 </div>

@@ -54,7 +54,7 @@ class EditMaintenanceRecord extends EditRecord
     /** بطاقات الأرقام أعلى أمر العمل (قيمة العمل، المدفوع، المتبقي، الخدمات، القطع، الإيصالات...) */
     protected function getHeaderWidgets(): array
     {
-        return [MaintenanceRecordStats::class];
+        return [MaintenanceRecordStats::class, \App\Filament\Resources\MaintenanceRecordResource\Widgets\OrderEntityCards::class];
     }
 
     public function getHeaderWidgetsColumns(): int|array
@@ -92,6 +92,12 @@ class EditMaintenanceRecord extends EditRecord
                 ->icon('heroicon-o-printer')
                 ->color('gray')
                 ->content(fn() => view('customer-invoice', ['record' => $this->getRecord()])),
+
+            Actions\ActionGroup::make(\App\Filament\Actions\ShareDocumentActions::make(fn() => \App\Filament\Actions\ShareDocumentActions::invoiceInfo($this->getRecord()->loadMissing('car.customer'))))
+                ->label('إرسال الفاتورة')
+                ->icon('heroicon-o-paper-airplane')
+                ->button()
+                ->color('gray'),
 
             // الخصم المكتسب: خصم يقدمه المورد على فاتورة القطع (يُحمَّل على حساب الخصم المكتسب ويظهر ضمن الإيرادات)
             Actions\Action::make('earned_discount')

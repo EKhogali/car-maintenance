@@ -55,6 +55,11 @@ class ServiceTypeResource extends Resource
     {
         return $table
             ->columns([
+                Tables\Columns\TextColumn::make('id')
+                    ->label('رقم الخدمة')
+                    ->sortable()
+                    ->searchable(),
+
                 Tables\Columns\TextColumn::make('name')
                     ->label(__('service_type.name'))
                     ->sortable()

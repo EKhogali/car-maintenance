@@ -35,11 +35,27 @@ class CustomerResource extends Resource
 
     public static function form(Form $form): Form
     {
+        $isCompany = fn(callable $get) => $get('customer_type') === Customer::TYPE_COMPANY;
+
         return $form->schema([
+            Forms\Components\Select::make('customer_type')
+                ->label('نوع الزبون')
+                ->options(Customer::typeLabels())
+                ->default(Customer::TYPE_INDIVIDUAL)
+                ->selectablePlaceholder(false)
+                ->required()
+                ->live(),
+
             Forms\Components\TextInput::make('name')
-                ->label(__('customer.name'))
+                ->label(fn(callable $get) => $get('customer_type') === Customer::TYPE_COMPANY ? 'اسم الشركة' : __('customer.name'))
                 ->required()
                 ->maxLength(100),
+
+            Forms\Components\TextInput::make('representative_name')->label('اسم المندوب')->visible($isCompany)->maxLength(100),
+            Forms\Components\TextInput::make('representative_phone')->label('هاتف المندوب')->visible($isCompany)->maxLength(50),
+            Forms\Components\TextInput::make('company_activity')->label('نشاط الشركة')->visible($isCompany)->maxLength(150),
+            Forms\Components\Select::make('legal_form')->label('النوع القانوني للشركة')->visible($isCompany)
+                ->options(Customer::legalForms())->searchable(),
 
             Forms\Components\TextInput::make('email')
                 ->label(__('customer.email'))
@@ -47,7 +63,7 @@ class CustomerResource extends Resource
                 ->maxLength(100),
 
             Forms\Components\TextInput::make('phone')
-                ->label(__('customer.phone'))
+                ->label(fn(callable $get) => $get('customer_type') === Customer::TYPE_COMPANY ? 'هاتف الشركة' : __('customer.phone'))
                 ->required()
                 ->maxLength(20),
 
@@ -56,14 +72,23 @@ class CustomerResource extends Resource
                 ->required(),
 
             Forms\Components\TextInput::make('address')
-                ->label(__('customer.address')),
+                ->label(fn(callable $get) => $get('customer_type') === Customer::TYPE_COMPANY ? 'عنوان الشركة' : __('customer.address')),
 
             Forms\Components\TextInput::make('national_id')
-                ->label(__('customer.national_id')),
+                ->label(__('customer.national_id'))
+                ->visible(fn(callable $get) => $get('customer_type') !== Customer::TYPE_COMPANY),
 
             Forms\Components\Textarea::make('notes')
                 ->label(__('customer.notes'))
-                ->rows(3),
+                ->rows(3)
+                ->visible(fn(callable $get) => $get('customer_type') !== Customer::TYPE_COMPANY),
+
+            // ملاحظات الشركة بتنسيق: عناوين غليظة، نقاط، تسطير...
+            Forms\Components\RichEditor::make('company_notes')
+                ->label('ملاحظات عن الشركة')
+                ->visible($isCompany)
+                ->toolbarButtons(['bold', 'italic', 'underline', 'strike', 'h2', 'h3', 'bulletList', 'orderedList', 'blockquote', 'link', 'undo', 'redo'])
+                ->columnSpanFull(),
         ]);
     }
 
@@ -75,6 +100,12 @@ class CustomerResource extends Resource
                 ->label(__('customer.name'))
                 ->searchable()
                 ->sortable(),
+
+            Tables\Columns\TextColumn::make('customer_type')
+                ->label('النوع')
+                ->badge()
+                ->formatStateUsing(fn($state) => Customer::typeLabels()[$state] ?? $state)
+                ->color(fn($state) => $state === Customer::TYPE_COMPANY ? 'info' : 'gray'),
 
             Tables\Columns\TextColumn::make('phone')
                 ->label(__('customer.phone')),
@@ -98,6 +129,7 @@ class CustomerResource extends Resource
                 ->since(),
         ])
         ->filters([
+            Tables\Filters\SelectFilter::make('customer_type')->label('النوع')->options(Customer::typeLabels()),
             Tables\Filters\SelectFilter::make('city')
                 ->label(__('customer.filter.city'))
                 ->options(

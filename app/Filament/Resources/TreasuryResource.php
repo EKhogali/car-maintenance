@@ -190,15 +190,17 @@ class TreasuryResource extends Resource implements HasShieldPermissions
     {
         $splitInputs = [];
         foreach (Treasury::PAYMENT_SPLIT as $field => $label) {
+            if ($field === 'cash_amount') {
+                continue; // النقدي يُحسب تلقائيا = المبلغ − (حوالة + بطاقة + صك)، ويُعرض في المتصفح فورا
+            }
             $splitInputs[] = Forms\Components\TextInput::make($field)
                 ->label($label)
                 ->numeric()
                 ->minValue(0)
                 ->default(0)
-                ->prefix('د.ل')
-                ->live(onBlur: true)
-                ->afterStateUpdated(fn(callable $get, callable $set) => static::redistribute($field, $get, $set));
+                ->prefix('د.ل');
         }
+        $splitInputs[] = Forms\Components\View::make('filament.forms.cash-remainder');
 
         return $form->schema([
             Forms\Components\Section::make('بيانات الإيصال')
@@ -414,7 +416,7 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                 ]),
 
             Forms\Components\Section::make('المبلغ وطريقة الدفع')
-                ->description('يذهب المبلغ كله للنقدي تلقائيا. إن عدلت خانة يذهب الباقي للخانة التي تليها.')
+                ->description('النقدي = المبلغ − (حوالة + بطاقة + صك) تلقائيا. اكتب فقط ما يُدفع بحوالة أو بطاقة أو صك.')
                 ->columns(4)
                 ->schema([
                     // حقل للقراءة فقط بخلفية ملونة: المتبقي (المستحق) الذي لا يجوز تجاوزه، يتغير باختيار المورد أو الفني
@@ -457,12 +459,8 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                             }
                             $others = collect(['transfer_amount', 'card_amount', 'cheque_amount'])
                                 ->sum(fn($f) => (float) ($get($f) ?: 0));
-                            if ($others == 0) {
-                                return; // نقدي بالكامل: يتبع المبلغ
-                            }
-                            $sum = $others + (float) ($get('cash_amount') ?: 0);
-                            if (round($sum, 3) !== round((float) $value, 3)) {
-                                $fail('مجموع توزيع طرق الدفع (' . number_format($sum, 3) . ') لا يساوي المبلغ (' . number_format((float) $value, 3) . ').');
+                            if (round($others, 3) > round((float) $value, 3)) {
+                                $fail('مجموع الحوالة والبطاقة والصك (' . number_format($others, 3) . ') يزيد عن المبلغ (' . number_format((float) $value, 3) . ').');
                             }
                         })
                         ->columnSpanFull(),

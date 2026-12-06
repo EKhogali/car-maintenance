@@ -1,5 +1,11 @@
 <x-filament-widgets::widget>
     {{-- بطاقات مضغوطة؛ أزرار الإجراءات داخل البطاقة نفسها --}}
+    @if ($this->record)
+        <div class="oc-banner">
+            <span class="oc-banner-no">أمر صيانة رقم {{ $this->record->id }}</span>
+            <span class="oc-banner-sub">{{ $this->record->car?->customer?->name }} — {{ trim(($this->record->car?->make ?? '') . ' ' . ($this->record->car?->model ?? '')) }} — {{ $this->record->car?->license_plate }}</span>
+        </div>
+    @endif
     <div class="oc-grid">
         @foreach ($this->getCards() as $card)
             <div class="oc-card oc-{{ $card['color'] }}">
@@ -24,6 +30,10 @@
     </div>
 
     <style>
+        .oc-banner { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin-bottom: .6rem; padding-bottom: .4rem; border-bottom: 2px solid #1B2A6B; }
+        .oc-banner-no { font-size: 1.9rem; font-weight: 800; color: #1B2A6B; line-height: 1.3; }
+        .oc-banner-sub { font-size: .95rem; color: #475569; }
+        .dark .oc-banner-no { color: #e5edf7; }
         .oc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: .6rem; }
         .oc-card { background: #fff; border: 1px solid #e2e8f0; border-radius: .6rem; padding: .55rem .8rem; border-right: 4px solid #94a3b8; }
         .oc-primary { border-right-color: #2A7FC0; } .oc-success { border-right-color: #10b981; } .oc-danger { border-right-color: #f43f5e; }

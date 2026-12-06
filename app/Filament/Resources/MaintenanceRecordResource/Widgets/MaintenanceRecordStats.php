@@ -84,6 +84,9 @@ class MaintenanceRecordStats extends Widget
             ['title' => 'إجمالي المصروفات', 'value' => $money($expenseTotal), 'sub' => $expenseCount . ' إذن صرف', 'color' => 'warning', 'buttons' => $expenseButtons],
             ['title' => 'إجمالي الخدمات', 'value' => $money($servicesTotal), 'sub' => $order->services()->count() . ' خدمة — قبل الخصم', 'color' => 'gray', 'buttons' => []],
             ['title' => 'الخصم المسموح', 'value' => $money($order->discount), 'sub' => 'الخدمات بعد الخصم: ' . $money(max(0, $servicesTotal - (float) $order->discount)), 'color' => 'gray', 'buttons' => []],
+            // إيراد الخدمات = إجمالي الخدمات بعد الخصم المسموح. مكسب القطع = مجموع القيمة المضافة على القطع (سعر الزبون − التكلفة) × الكمية
+            ['title' => 'إيراد الخدمات', 'value' => $money(max(0, $servicesTotal - (float) $order->discount)), 'sub' => 'إجمالي الخدمات − الخصم المسموح', 'color' => 'success', 'buttons' => []],
+            ['title' => 'مكسب قطع الغيار', 'value' => $money($order->partsProfit()), 'sub' => 'مجموع القيمة المضافة على القطع', 'color' => 'success', 'buttons' => []],
             ['title' => 'إجمالي قطع الغيار', 'value' => $money($partsTotal), 'sub' => $order->partUsages()->count() . ' سطر — بسعر الزبون', 'color' => 'gray', 'buttons' => []],
             // أتعاب الفني من إجمالي الخدمات قبل الخصم (الخصم لا يمس حسابه)؛ تاريخ الاستحقاق = تاريخ أمر القبض الذي غطّى نصيبه
             ['title' => 'استحقاق الفني', 'value' => $accrual ? $money($accrual->amount) : ($order->mechanic_id ? 'لم يستحق بعد' : 'لا فني'),

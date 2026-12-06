@@ -75,16 +75,13 @@ class MaintenanceRecordPartResource extends Resource
                 ->numeric()
                 ->minValue(0)
                 ->prefix('د.ل')
-                ->required()
-                ->live(onBlur: true)
-                ->afterStateUpdated(fn(callable $get, callable $set) => $recalc($get, $set)),
+                ->required(),
 
             Forms\Components\TextInput::make('quantity')
                 ->label('الكمية')
                 ->numeric()
                 ->default(1)
                 ->minValue(1)
-                ->live(onBlur: true)
                 ->required(),
 
             // المورد من جدول الموردين، مع إضافة مورد جديد على الطاير من نفس الواجهة
@@ -103,19 +100,12 @@ class MaintenanceRecordPartResource extends Resource
                 ->numeric()
                 ->minValue(0)
                 ->default(0)
-                ->prefix('د.ل')
-                ->live(onBlur: true)
-                ->afterStateUpdated(fn(callable $get, callable $set) => $recalc($get, $set)),
+                ->prefix('د.ل'),
 
             Forms\Components\Hidden::make('unit_price')->dehydrated(),
 
-            Forms\Components\Placeholder::make('cost_total_preview')
-                ->label('إجمالي التكلفة (التكلفة × العدد)')
-                ->content(fn(callable $get) => \App\Support\Fmt::money((float) ($get('quantity') ?: 0) * (float) ($get('cost_price') ?: 0)) . ' د.ل'),
-
-            Forms\Components\Placeholder::make('line_total_preview')
-                ->label('الإجمالي للزبون ((التكلفة + القيمة المضافة) × العدد)')
-                ->content(fn(callable $get) => \App\Support\Fmt::money((float) ($get('quantity') ?: 0) * ((float) ($get('cost_price') ?: 0) + (float) ($get('markup') ?: 0))) . ' د.ل'),
+            // الإجماليان للقراءة فقط: تُحسب في المتصفح مباشرة
+            Forms\Components\View::make('filament.forms.part-totals'),
         ];
     }
 

@@ -14,11 +14,20 @@ class CreateTreasury extends CreateRecord
     protected static string $resource = TreasuryResource::class;
 
     /** أمر الصيانة الذي فُتحت منه الشاشة (إن وُجد) */
+    /** يُحفظ عند فتح الشاشة (الطلبات اللاحقة لا تحمل الرابط الأصلي) */
+    public ?int $fromOrder = null;
+
     protected function sourceOrderId(): ?int
     {
         $id = request()->query('maintenance_record_id');
 
-        return filled($id) ? (int) $id : null;
+        return filled($id) ? (int) $id : $this->fromOrder;
+    }
+
+    /** من داخل أمر الصيانة لا يظهر زر "إضافة وبدء المزيد" */
+    protected function getFormActions(): array
+    {
+        return array_values(array_filter(parent::getFormActions(), fn($a) => ! ($this->fromOrder && $a->getName() === 'createAnother')));
     }
 
     public function mount(): void
@@ -30,6 +39,8 @@ class CreateTreasury extends CreateRecord
 
             return;
         }
+
+        $this->fromOrder = $this->sourceOrderId();
 
         parent::mount();
     }
