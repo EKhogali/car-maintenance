@@ -25,6 +25,17 @@ class TreasuryResource extends Resource implements HasShieldPermissions
 
     protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';
 
+    /** "كل حركات الخزينة" للعرض فقط: لا إضافة ولا تعديل (يتم ذلك من أوامر القبض وأذونات الصرف) */
+    public static function canCreate(): bool
+    {
+        return static::receiptType() !== null && parent::canCreate();
+    }
+
+    public static function canEdit(\Illuminate\Database\Eloquent\Model $record): bool
+    {
+        return static::receiptType() !== null && parent::canEdit($record);
+    }
+
     /** null = كل الحركات، 'income' = أوامر القبض، 'expense' = أذونات الصرف */
     public static function receiptType(): ?string
     {
@@ -627,7 +638,7 @@ class TreasuryResource extends Resource implements HasShieldPermissions
         ->filtersFormColumns(2)
             ->actions([
                 // الطباعة والعرض من داخل صفحة الإيصال (اضغط على الصف)
-                Tables\Actions\EditAction::make(),
+                Tables\Actions\EditAction::make()->visible(fn() => static::receiptType() !== null),
 
                 Tables\Actions\Action::make('confirm')
                     ->label('تأكيد')
@@ -636,7 +647,7 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                     ->requiresConfirmation()
                     ->modalHeading('تأكيد الإيصال')
                     ->modalDescription('بعد التأكيد لا يمكن تعديل الإيصال أو حذفه، ويمكن طباعته.')
-                    ->visible(fn(Treasury $record) => Gate::allows('confirm', $record))
+                    ->visible(fn(Treasury $record) => static::receiptType() !== null && Gate::allows('confirm', $record))
                     ->action(function (Treasury $record) {
                         $record->confirm();
                         Notification::make()->title('تم تأكيد الإيصال')->success()->send();
@@ -654,7 +665,7 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                             ->required()
                             ->maxLength(255),
                     ])
-                    ->visible(fn(Treasury $record) => Gate::allows('cancel', $record))
+                    ->visible(fn(Treasury $record) => static::receiptType() !== null && Gate::allows('cancel', $record))
                     ->action(function (Treasury $record, array $data) {
                         $record->cancel($data['cancel_reason']);
                         Notification::make()->title('تم إلغاء الإيصال')->success()->send();

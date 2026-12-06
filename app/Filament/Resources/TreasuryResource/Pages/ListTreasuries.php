@@ -41,18 +41,7 @@ class ListTreasuries extends ListRecords
 
         // في قائمة كل الحركات: زران منفصلان، بدل زر واحد عام
         if ($type === null) {
-            $actions[] = Actions\Action::make('new_income')
-                ->label('إضافة أمر قبض')
-                ->icon('heroicon-o-arrow-down-tray')
-                ->color('success')
-                ->visible(fn() => IncomeReceiptResource::canCreate())
-                ->url(IncomeReceiptResource::getUrl('create', $params));
-            $actions[] = Actions\Action::make('new_expense')
-                ->label('إضافة إذن صرف')
-                ->icon('heroicon-o-arrow-up-tray')
-                ->color('warning')
-                ->visible(fn() => ExpenseReceiptResource::canCreate())
-                ->url(ExpenseReceiptResource::getUrl('create', $params));
+            // "كل حركات الخزينة" للعرض فقط: لا أزرار إضافة
         } else {
             $actions[] = Actions\CreateAction::make()
                 ->label($type === 'income' ? 'إضافة أمر قبض' : 'إضافة إذن صرف')

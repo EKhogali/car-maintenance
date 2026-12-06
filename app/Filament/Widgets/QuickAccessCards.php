@@ -41,13 +41,13 @@ class QuickAccessCards extends Widget
             'الخزينة' => ['أوامر القبض والصرف وتأكيدها وطباعتها', 'heroicon-o-banknotes', [
                 [Resources\IncomeReceiptResource::class, 'أوامر القبض', 'استلام دفعات الزبائن وطباعتها', 'heroicon-o-arrow-down-tray', fn() => Models\Treasury::where('type', 'income')->count()],
                 [Resources\ExpenseReceiptResource::class, 'أذونات الصرف', 'المصروفات وصرف المبالغ', 'heroicon-o-arrow-up-tray', fn() => Models\Treasury::where('type', 'expense')->count()],
-                [Resources\TreasuryResource::class, 'كل حركات الخزينة', 'القبض والصرف معا في قائمة واحدة', 'heroicon-o-banknotes', null],
-                [Pages\ReceiptReview::class, 'مراجعة وربط الإيصالات', 'إيصالات الحساب الوسيط: ربطها بأمر صيانة وتوجيهها إلى حساب', 'heroicon-o-link', null],
+                [Pages\ReceiptReview::class, 'التسويات والتوجيه المحاسبي', 'إيصالات الحساب الوسيط: ربطها بأمر صيانة وتوجيهها إلى حساب', 'heroicon-o-link', null],
                 [Resources\AccountResource::class, 'الحسابات', 'دليل الحسابات وأرصدتها الافتتاحية', 'heroicon-o-building-library', fn() => Models\Account::count()],
             ]],
             'التقارير' => ['تقارير قابلة للتصفية والطباعة', 'heroicon-o-chart-bar', [
                 [Pages\MaintenanceReports::class, 'تقارير أوامر الصيانة', 'اختر أمر صيانة بالفلاتر ثم اطبع تقريره: مالي، فني، فاتورة الزبون...', 'heroicon-o-document-text', null],
                 [Resources\MaintenanceRecordPartResource::class, 'تقرير قطع غيار الأوامر', 'القطع المصروفة على أوامر الصيانة بمورديها وأسعارها وحالة الدفع (للقراءة فقط)', 'heroicon-o-cog', null],
+                [Resources\TreasuryResource::class, 'كل حركات الخزينة', 'عرض فقط: القبض والصرف معا في قائمة واحدة بكل الأعمدة القابلة للإظهار', 'heroicon-o-banknotes', null],
                 [Pages\FinancialReport::class, 'تقرير الخزينة', 'القبض والصرف والصافي حسب الفترة والحساب، مع الطباعة', 'heroicon-o-chart-pie', null],
                 [Pages\AccountStatement::class, 'كشف حركة حساب', 'حركة أي حساب برصيده الافتتاحي ومدينه ودائنه، مع الطباعة', 'heroicon-o-document-chart-bar', null],
                 [Pages\PaymentMethodLedger::class, 'حسابات طرق الدفع', 'الأستاذ المساعد للنقدي والصكوك والحوالات والبطاقات', 'heroicon-o-book-open', null],

@@ -32,7 +32,7 @@ class ReceiptReview extends Page implements HasTable
 
     protected static ?string $navigationIcon = 'heroicon-o-link';
 
-    protected static ?string $title = 'مراجعة وربط الإيصالات';
+    protected static ?string $title = 'التسويات والتوجيه المحاسبي';
 
     public static function getNavigationGroup(): ?string
     {
@@ -41,7 +41,7 @@ class ReceiptReview extends Page implements HasTable
 
     public static function getNavigationLabel(): string
     {
-        return 'مراجعة وربط الإيصالات';
+        return 'التسويات والتوجيه المحاسبي';
     }
 
     public static function canAccess(): bool

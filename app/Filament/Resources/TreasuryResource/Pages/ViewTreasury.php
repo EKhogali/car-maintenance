@@ -25,6 +25,14 @@ class ViewTreasury extends ViewRecord
 
     protected function getHeaderActions(): array
     {
+        // "كل حركات الخزينة" عرض فقط: الطباعة والانتقال، بلا تأكيد أو إلغاء أو تعديل
+        if (static::getResource()::receiptType() === null) {
+            $keep = ['print_receipt', 'print_receipt_2'];
+            $workflow = array_values(array_filter($this->receiptWorkflowActions(), fn($a) => in_array($a->getName(), $keep, true)));
+
+            return [...$workflow, ...$this->receiptNavigationActions()];
+        }
+
         return [
             ...$this->receiptWorkflowActions(),
             ...$this->receiptNavigationActions(),
