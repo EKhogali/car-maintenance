@@ -43,6 +43,8 @@ class ExportTableAction extends Action
 
         $query = $livewire->getFilteredSortedTableQuery();
 
+        \App\Support\ActivityLogger::log('export', 'تصدير Excel: ' . ((string) ($table->getPluralModelLabel() ?: 'جدول')), null, [], array_filter(['البحث' => method_exists($livewire, 'getTableSearch') ? $livewire->getTableSearch() : null]));
+
         $rows = (function () use ($columns, $query) {
             foreach ($query->lazy(500) as $record) {
                 $row = [];

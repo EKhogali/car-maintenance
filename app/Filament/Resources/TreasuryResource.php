@@ -127,23 +127,13 @@ class TreasuryResource extends Resource implements HasShieldPermissions
         }
     }
 
-    /** المبلغ المقترح لأمر قبض جديد من داخل أمر صيانة: المتبقي على الزبون (إن كان موجبا)، وإلا فارغ */
-    public static function suggestedAmount(): ?float
+    /** السقف المسموح للإيصال الجاري تحريره (من الحالة الحالية للنموذج) */
+    public static function currentAllowance(callable $get, ?Treasury $record): ?array
     {
-        if (! ($id = request()->query('maintenance_record_id'))) {
-            return null;
-        }
-        $order = MaintenanceRecord::find($id);
+        $type = static::receiptType() ?? $get('type');
+        $orderId = $get('maintenance_record_id') ?: ($record?->maintenance_record_id);
 
-        // قبض: المتبقي على الزبون. صرف للفني: المتبقي له من أتعاب الأمر. صرف لمورد: المتبقي له في الأمر.
-        $remaining = match (true) {
-            static::receiptType() === 'income' => $order?->remainingAmount() ?? 0,
-            static::receiptType() === 'expense' && request()->query('supplier_id') => static::supplierRemaining((int) request()->query('supplier_id'), (int) $id),
-            static::receiptType() === 'expense' && request()->query('mechanic_id') => $order?->mechanicRemainingAmount() ?? 0,
-            default => 0,
-        };
-
-        return $remaining > 0 ? $remaining : null;
+        return Treasury::allowance($type, $orderId, $get('supplier_id'), $get('mechanic_id'), $record?->purchase_invoice_id, $record?->id);
     }
 
     /** المتبقي للمورد = ما اشتُري منه − ما صُرف له (في الأمر المحدد أو في كل الأوامر) */
@@ -152,29 +142,6 @@ class TreasuryResource extends Resource implements HasShieldPermissions
         $supplier = \App\Models\Supplier::find($supplierId);
 
         return $supplier ? round($supplier->purchasesTotal($orderId) - $supplier->paidTotal($orderId), 3) : 0.0;
-    }
-
-    /** سطر مساعد تحت المبلغ: المتبقي على الزبون قبل هذا القبض */
-    public static function remainingHint(callable $get): ?string
-    {
-        $order = filled($get('maintenance_record_id')) ? MaintenanceRecord::find($get('maintenance_record_id')) : null;
-        $type = static::receiptType() ?? $get('type');
-        $money = fn($v) => \App\Support\Fmt::money($v) . ' د.ل';
-
-        if ($type === 'income' && $order) {
-            return 'المتبقي على الزبون في أمر الصيانة رقم ' . $order->id . ' قبل هذا القبض: '
-                . $money($order->remainingAmount()) . ' — اعتمد المبلغ أو اكتب ما يدفعه الزبون الآن.';
-        }
-        if ($type === 'expense' && filled($get('supplier_id'))) {
-            return 'المتبقي للمورد ' . ($order ? 'في أمر الصيانة رقم ' . $order->id : 'في كل الأوامر والفواتير') . ' قبل هذا الصرف: '
-                . $money(static::supplierRemaining((int) $get('supplier_id'), $order?->id));
-        }
-        if ($type === 'expense' && filled($get('mechanic_id')) && $order) {
-            return 'المتبقي للفني من أتعاب أمر الصيانة رقم ' . $order->id . ' (نصيبه ' . $money($order->mechanic_amount) . '): '
-                . $money($order->mechanicRemainingAmount());
-        }
-
-        return null;
     }
 
     /** الحساب الذي يفرضه النظام من الإعدادات العامة في هذا الإيصال (أو null إن كان الاختيار حرا) */
@@ -403,12 +370,9 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                             if (filled($state) && ($acc = Setting::partsExpenseAccountId())) {
                                 $set('account_id', $acc);
                             }
-                            // القيمة المطلوبة للمورد (المتبقي له) تظهر جاهزة في خانة المبلغ
-                            if (filled($state) && ($r = static::supplierRemaining((int) $state, filled($get('maintenance_record_id')) ? (int) $get('maintenance_record_id') : null)) > 0) {
-                                $set('amount', $r);
-                            }
                         })
-                        ->visible(fn() => static::receiptType() !== 'income'),
+                        // الصرف للفني لا يظهر فيه المورد
+                        ->visible(fn(callable $get) => static::receiptType() !== 'income' && blank($get('mechanic_id'))),
 
                     Forms\Components\Select::make('mechanic_id')
                         ->label('الفني (صرف مستحقات)')
@@ -422,11 +386,8 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                             if (filled($state) && blank($get('supplier_id')) && ($acc = Setting::mechanicPayoutAccountId())) {
                                 $set('account_id', $acc);
                             }
-                            if (filled($state) && filled($get('maintenance_record_id')) && ($r = MaintenanceRecord::find($get('maintenance_record_id'))?->mechanicRemainingAmount()) > 0) {
-                                $set('amount', $r);
-                            }
                         })
-                        ->visible(fn() => static::receiptType() !== 'income'),
+                        ->visible(fn(callable $get) => static::receiptType() !== 'income' && blank($get('supplier_id'))),
 
                     // "وذلك عن": سبب القيمة، يظهر في الإيصال المطبوع تحت التفقيط
                     Forms\Components\TextInput::make('purpose')
@@ -445,6 +406,27 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                 ->description('يذهب المبلغ كله للنقدي تلقائيا. إن عدلت خانة يذهب الباقي للخانة التي تليها.')
                 ->columns(4)
                 ->schema([
+                    // حقل للقراءة فقط بخلفية ملونة: المتبقي (المستحق) الذي لا يجوز تجاوزه، يتغير باختيار المورد أو الفني
+                    Forms\Components\Placeholder::make('allowance_box')
+                        ->hiddenLabel()
+                        ->visible(fn(callable $get, ?Treasury $record) => static::currentAllowance($get, $record) !== null)
+                        ->content(function (callable $get, ?Treasury $record) {
+                            $cap = static::currentAllowance($get, $record);
+                            $m = fn($v) => \App\Support\Fmt::money($v);
+                            $isIncome = (static::receiptType() ?? $get('type')) === 'income';
+                            $bg = $isIncome ? '#e8f4fd' : '#fff4e0';
+                            $bd = $isIncome ? '#2A7FC0' : '#f59e0b';
+
+                            return new \Illuminate\Support\HtmlString(
+                                '<div style="background:' . $bg . ';border:2px solid ' . $bd . ';border-radius:.6rem;padding:.6rem .9rem;line-height:1.8">'
+                                . '<div style="font-size:.8rem;color:#475569">' . e($cap['label']) . ' — ' . e($cap['scope']) . '</div>'
+                                . '<div style="font-size:1.25rem;font-weight:800;color:#1B2A6B">' . $m($cap['available']) . ' د.ل</div>'
+                                . '<div style="font-size:.75rem;color:#64748b">الإجمالي ' . $m($cap['limit']) . ' — المسجَّل سابقا ' . $m($cap['used']) . ' — اكتب في الخانة أدناه المبلغ المطلوب على ألا يزيد عن المتاح.</div>'
+                                . '</div>'
+                            );
+                        })
+                        ->columnSpanFull(),
+
                     Forms\Components\TextInput::make('amount')
                         ->label(__('treasury.amount') . ' الإجمالية')
                         ->numeric()
@@ -454,9 +436,14 @@ class TreasuryResource extends Resource implements HasShieldPermissions
                         // أمر قبض من داخل أمر الصيانة: القيمة المقترحة = المتبقي على الزبون، ويعدّلها المستخدم إن دفع الزبون أقل.
                         // الحقل غير تفاعلي (بلا live) حتى لا يضيع أول ضغطة على زر الحفظ عند مغادرته؛
                         // والنقدي يتبع المبلغ تلقائيا عند الحفظ ما لم تُستعمل حوالة أو بطاقة أو صك.
-                        ->default(fn() => static::suggestedAmount())
-                        ->helperText(fn(callable $get, ?Treasury $record) => $record ? null : static::remainingHint($get))
-                        ->rule(fn(callable $get) => function (string $attribute, $value, \Closure $fail) use ($get) {
+                        ->rule(fn(callable $get, ?Treasury $record) => function (string $attribute, $value, \Closure $fail) use ($get, $record) {
+                            // السقف: لا يزيد المبلغ عن المتاح (مع احتساب كل الإيصالات الأخرى)
+                            $cap = static::currentAllowance($get, $record);
+                            if ($cap && (float) $value > $cap['available'] + 0.0005) {
+                                $fail(Treasury::capMessage($cap, (float) $value));
+
+                                return;
+                            }
                             $others = collect(['transfer_amount', 'card_amount', 'cheque_amount'])
                                 ->sum(fn($f) => (float) ($get($f) ?: 0));
                             if ($others == 0) {

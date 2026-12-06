@@ -230,6 +230,79 @@ class Treasury extends Model
         return $this->status === self::STATUS_CANCELLED ? 'ملغى (بلا رقم)' : 'مسودة (بلا رقم)';
     }
 
+    /**
+     * السقف المسموح لإيصال: إجمالي إيصالات القبض لا يزيد عن قيمة أمر الصيانة، وإجمالي الصرف للمورد لا يزيد عن مشترياته
+     * (في الأمر أو الفاتورة أو كل الأوامر)، وإجمالي الصرف للفني لا يزيد عن نصيبه من الأمر.
+     * يُحسب بباقي الإيصالات غير الملغاة (مسودة ومؤكدة) دون الإيصال نفسه ($exceptId) حتى لا يحجب نفسه.
+     * يعيد null حين لا ينطبق سقف (قبض بلا أمر، أمر قديم قبل بدء الاحتساب، صرف عام).
+     *
+     * @return array{label:string, limit:float, used:float, available:float, scope:string}|null
+     */
+    public static function allowance(?string $type, $orderId, $supplierId, $mechanicId, $invoiceId, ?int $exceptId = null): ?array
+    {
+        $orderId = filled($orderId) ? (int) $orderId : null;
+        $sumOf = fn(Builder $q) => (float) $q->when($exceptId, fn($qq) => $qq->where('id', '!=', $exceptId))->effective()->sum('amount');
+        $make = fn(string $label, float $limit, float $used, string $scope) => [
+            'label' => $label, 'limit' => round($limit, 3), 'used' => round($used, 3),
+            'available' => round(max(0, $limit - $used), 3), 'scope' => $scope,
+        ];
+
+        if ($type === 'income') {
+            $order = $orderId ? MaintenanceRecord::find($orderId) : null;
+            if (! $order || $order->isLegacy()) {
+                return null;
+            }
+
+            return $make('المتبقي على الزبون', (float) $order->due, $sumOf(static::query()->where('type', 'income')->where('maintenance_record_id', $order->id)), 'أمر الصيانة رقم ' . $order->id);
+        }
+
+        if ($type !== 'expense') {
+            return null;
+        }
+
+        if ($invoiceId && ($invoice = PurchaseInvoice::find($invoiceId))) {
+            return $make('المتبقي للمورد', $invoice->total(), $sumOf(static::query()->where('type', 'expense')->where('purchase_invoice_id', $invoice->id)), 'فاتورة المشتريات رقم ' . $invoice->id);
+        }
+
+        if ($supplierId && ($supplier = Supplier::find($supplierId))) {
+            $paid = $supplier->paidTotal($orderId);
+            if ($exceptId && ($ex = static::find($exceptId)) && $ex->type === 'expense' && ! $ex->isCancelled()
+                && (int) $ex->supplier_id === (int) $supplierId && (!$orderId || (int) $ex->maintenance_record_id === $orderId)) {
+                $paid -= (float) $ex->amount;
+            }
+
+            return $make('المتبقي للمورد', $supplier->purchasesTotal($orderId), $paid, $orderId ? 'أمر الصيانة رقم ' . $orderId : 'كل مشتريات المورد');
+        }
+
+        if ($mechanicId && $orderId && ($order = MaintenanceRecord::find($orderId))) {
+            return $make('المتبقي للفني', (float) $order->mechanic_amount,
+                $sumOf(static::query()->where('type', 'expense')->where('mechanic_id', $mechanicId)->where('maintenance_record_id', $order->id)), 'أمر الصيانة رقم ' . $order->id);
+        }
+
+        return null;
+    }
+
+    /** ملاحظات كشف الحساب: "وذلك عن" ثم "قيمة كذا عن أمر صيانة رقم كذا" */
+    public function statementNote(): string
+    {
+        $parts = array_filter([
+            $this->purpose ?: $this->note,
+            $this->maintenance_record_id
+                ? 'قيمة ' . \App\Support\Fmt::money($this->amount) . ' د.ل عن أمر صيانة رقم ' . $this->maintenance_record_id
+                : null,
+        ]);
+
+        return implode(' — ', $parts);
+    }
+
+    public static function capMessage(array $cap, float $amount): string
+    {
+        $m = fn($v) => \App\Support\Fmt::money($v);
+
+        return 'المبلغ (' . $m($amount) . ') يتجاوز المسموح في ' . $cap['scope'] . ': الإجمالي ' . $m($cap['limit'])
+            . '، المسجَّل سابقا ' . $m($cap['used']) . '، فالمتاح ' . $m($cap['available']) . ' د.ل فقط.';
+    }
+
     /** إلغاء التأكيد: يعود الإيصال مسودة (يحتفظ برقمه التسلسلي) ليُعدَّل ثم يُؤكَّد من جديد */
     public function unconfirm(): void
     {
@@ -315,6 +388,8 @@ class Treasury extends Model
         $this->printed_at ??= now();
         $this->print_count = ($this->print_count ?? 0) + 1;
         $this->saveQuietly();
+
+        \App\Support\ActivityLogger::log('print', 'طباعة ' . ($this->type === 'income' ? 'أمر قبض' : 'إذن صرف') . ' ' . ($this->serial_no ? 'رقم ' . $this->serial_no : 'مسودة (مرجع ' . $this->id . ')') . ' (الطباعة رقم ' . $this->print_count . ')', $this);
     }
 
     protected static function booted()
@@ -327,6 +402,14 @@ class Treasury extends Model
                 ->whereNotNull('closed_at')->exists();
             if ($closedOrders) {
                 throw new \DomainException('أمر الصيانة مقفل: لا يمكن إضافة أو تعديل أو تأكيد أو إلغاء المستندات المرتبطة به. أعد فتح الأمر أولا.');
+            }
+
+            // السقف: لا يتجاوز إجمالي الإيصالات قيمة المصدر (أمر الصيانة / مشتريات المورد / نصيب الفني)
+            if (! $treasury->isCancelled() && (! $treasury->exists || $treasury->isDirty(['amount', 'type', 'maintenance_record_id', 'supplier_id', 'mechanic_id', 'purchase_invoice_id']))) {
+                $cap = static::allowance($treasury->type, $treasury->maintenance_record_id, $treasury->supplier_id, $treasury->mechanic_id, $treasury->purchase_invoice_id, $treasury->exists ? $treasury->id : null);
+                if ($cap && (float) $treasury->amount > $cap['available'] + 0.0005) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['data.amount' => static::capMessage($cap, (float) $treasury->amount)]);
+                }
             }
 
             // الحساب التلقائي من الإعدادات يُفرض عند الإنشاء أو عند تغيير الأطراف، ولا يُفرض فوق حساب اختاره المراجع صراحة

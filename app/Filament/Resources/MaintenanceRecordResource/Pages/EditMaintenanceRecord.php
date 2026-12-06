@@ -284,6 +284,7 @@ class EditMaintenanceRecord extends EditRecord
                     return;
                 }
 
+                try {
                 $receipt = DB::transaction(function () use ($data, $record, $supplier, $selectedTotal) {
                     // يُعاد الحساب لحظة الضغط من القطع غير المدفوعة فقط، فلا تُدفع قطعة مرتين
                     $lines = MaintenanceRecordPart::query()
@@ -316,6 +317,11 @@ class EditMaintenanceRecord extends EditRecord
 
                     return $receipt;
                 });
+                } catch (\Illuminate\Validation\ValidationException $e) {
+                    Notification::make()->title(collect($e->errors())->flatten()->first())->danger()->send();
+
+                    return;
+                }
 
                 if (! $receipt) {
                     Notification::make()->title('لا توجد قطع غير مدفوعة في اختيارك')->warning()->send();

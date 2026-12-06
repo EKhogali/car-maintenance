@@ -88,6 +88,7 @@ class AdminPanelProvider extends PanelProvider
                 SubstituteBindings::class,
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
+                \App\Http\Middleware\LogPageVisit::class,
             ])
             ->authMiddleware([
                 Authenticate::class,
@@ -104,6 +105,14 @@ class AdminPanelProvider extends PanelProvider
     {
         MaintenanceRecordServiceType::observe(MaintenanceRecordServiceObserver::class);
         MaintenanceRecordPart::observe(MaintenanceRecordPartObserver::class);
+
+        // سجل النشاط: الإضافة والتعديل على السجلات الأساسية، والدخول والخروج
+        foreach (\App\Observers\ActivityObserver::models() as $model) {
+            $model::observe(\App\Observers\ActivityObserver::class);
+        }
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class, fn($e) => \App\Support\ActivityLogger::log('login', 'تسجيل دخول: ' . ($e->user->name ?? '')));
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Logout::class, fn($e) => \App\Support\ActivityLogger::log('logout', 'تسجيل خروج: ' . ($e->user->name ?? '')));
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Failed::class, fn($e) => \App\Support\ActivityLogger::log('login_failed', 'محاولة دخول فاشلة للبريد: ' . ($e->credentials['email'] ?? '-')));
          Filament::registerPages([
         FinancialReport::class,
     ]);

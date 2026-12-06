@@ -76,7 +76,13 @@ class EditPurchaseInvoice extends EditRecord
 
                         return;
                     }
-                    $receipt = SupplierPayments::payInvoiceLines($invoice->supplier, $invoice->id, $data['lines'] ?? [], $data['method']);
+                    try {
+                        $receipt = SupplierPayments::payInvoiceLines($invoice->supplier, $invoice->id, $data['lines'] ?? [], $data['method']);
+                    } catch (\Illuminate\Validation\ValidationException $e) {
+                        Notification::make()->title(collect($e->errors())->flatten()->first())->danger()->send();
+
+                        return;
+                    }
                     if (! $receipt) {
                         Notification::make()->title('لا توجد بنود غير مدفوعة في اختيارك')->warning()->send();
 

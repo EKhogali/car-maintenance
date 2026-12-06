@@ -65,6 +65,7 @@ class QuickAccessCards extends Widget
                 [Resources\ServiceCategoryResource::class, 'تصنيفات الخدمات', 'تجميع الخدمات في تصنيفات', 'heroicon-o-squares-2x2', null],
             ]],
             'الإعدادات' => ['إعدادات النظام العامة', 'heroicon-o-cog-8-tooth', [
+                [Resources\ActivityLogResource::class, 'سجل النشاط', 'كل حركات المستخدمين: دخول وخروج وفتح شاشات وإضافة وإيصالات وتقارير، مع فلاتر وحذف السجلات القديمة', 'heroicon-o-clipboard-document-list', null],
                 [Pages\SystemSettings::class, 'الإعدادات العامة', 'الحسابات التلقائية: مصروفات قطع الغيار والخصم المكتسب', 'heroicon-o-cog-8-tooth', null],
             ]],
             'المساعدة' => ['شرح استخدام النظام خطوة بخطوة', 'heroicon-o-question-mark-circle', [

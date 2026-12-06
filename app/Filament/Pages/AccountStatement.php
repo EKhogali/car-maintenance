@@ -173,7 +173,7 @@ class AccountStatement extends Page implements HasForms
                 'party_url' => $customer ? CustomerResource::getUrl('edit', ['record' => $customer->id]) : null,
                 'order_id' => $r->maintenance_record_id,
                 'order_url' => $r->maintenance_record_id ? MaintenanceRecordResource::getUrl('edit', ['record' => $r->maintenance_record_id]) : null,
-                'purpose' => $r->purpose ?: $r->note,
+                'purpose' => $r->statementNote(),
                 'debit' => $debit,
                 'credit' => $credit,
                 'balance' => $balance,
