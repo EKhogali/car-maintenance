@@ -53,9 +53,11 @@ class UserResource extends Resource
                 ->label(__('users.password'))
                 ->password()
                 ->maxLength(255)
-                ->dehydrateStateUsing(fn ($state) => filled($state) ? Hash::make($state) : null)
+                ->dehydrateStateUsing(fn ($state) => Hash::make($state))
+                // عند التعديل: اترك الخانة فارغة لتبقى كلمة المرور كما هي
+                ->dehydrated(fn ($state) => filled($state))
                 ->required(fn (string $context) => $context === 'create')
-                ->visible(fn (string $context) => $context === 'create'),
+                ->helperText(fn (string $context) => $context === 'edit' ? 'اكتب كلمة مرور جديدة لتغييرها، أو اتركها فارغة' : null),
 
             Forms\Components\Select::make('roles')
                 ->label(__('users.roles'))
